@@ -350,62 +350,45 @@ export function LiveBoard({
             )}
         </svg>
 
-        {/* Compact Pawn Promotion Picker (never blocks turn clock) */}
+        {/* Compact Pawn Promotion Picker */}
         {pendingPromotion && (
           <div className="absolute inset-0 bg-obsidian/70 backdrop-blur-[2px] flex items-center justify-center z-20 p-4">
-            <div className="bg-surface border border-borderline rounded-2xl p-3 shadow-2xl flex flex-col gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-slate-400 text-center">
-                Promote Pawn
-              </span>
-              <div className="flex items-center gap-2">
-                {PROMO_PIECES.map((piece) => (
-                  <button
-                    key={piece.code}
-                    type="button"
-                    aria-label={`Promote to ${piece.label}`}
-                    onClick={() => attemptMove(pendingPromotion.from, pendingPromotion.to, piece.code)}
-                    className="w-12 h-12 rounded-xl border border-borderline bg-obsidian hover:border-champion text-lg font-mono font-bold text-slate-100 active:scale-95 transition"
-                  >
-                    {piece.glyph}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => attemptMove(pendingPromotion.from, pendingPromotion.to, 'q')}
-                className="text-[11px] font-mono text-champion hover:underline py-1"
-              >
-                Default: Queen
-              </button>
+            <div className="bg-surface border border-borderline rounded-2xl p-2.5 shadow-2xl flex items-center gap-2">
+              {PROMO_PIECES.map((piece) => (
+                <button
+                  key={piece.code}
+                  type="button"
+                  aria-label={`Promote to ${piece.label}`}
+                  onClick={() => attemptMove(pendingPromotion.from, pendingPromotion.to, piece.code)}
+                  className="w-12 h-12 rounded-xl border border-borderline bg-obsidian hover:border-champion text-lg font-mono font-bold text-slate-100 active:scale-95 transition"
+                >
+                  {piece.glyph}
+                </button>
+              ))}
             </div>
           </div>
         )}
       </div>
 
-      {/* Turn / Waiting Hint Strip */}
-      <div className="mt-2 flex items-center justify-between gap-2 px-1 text-xs">
+      {/* Minimal status line */}
+      <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-xs min-h-[20px]">
         {phase === 'COOLDOWN' ? (
           <span className="font-mono text-champion-crown">
-            Match over — next match starts in {Math.max(0, Math.ceil(remainingMs / 1000))}s
+            Next game in {Math.max(0, Math.ceil(remainingMs / 1000))}s
           </span>
         ) : canVoteNow ? (
-          <span className={turn === 'CHAMPION' ? 'text-champion font-semibold' : 'text-world font-semibold'}>
-            Your turn! Tap or drag a piece to vote
+          <span className={turn === 'CHAMPION' ? 'text-champion font-medium' : 'text-world font-medium'}>
+            Your move
           </span>
         ) : (
-          <span className="text-slate-400">
-            Watching{' '}
-            <strong className={turn === 'CHAMPION' ? 'text-champion' : 'text-world'}>
-              {turn === 'CHAMPION' ? 'Champion' : 'The World'}
-            </strong>{' '}
-            vote · Next turn in{' '}
-            <span className="font-mono text-slate-200">{Math.max(0, remainingMs / 1000).toFixed(1)}s</span>
+          <span className="text-slate-500 font-mono">
+            {turn === 'CHAMPION' ? 'White' : 'Black'} voting · {Math.max(0, remainingMs / 1000).toFixed(1)}s
           </span>
         )}
 
         {myVote && phase === 'VOTING' && (
           <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-surface border border-borderline text-slate-200 shrink-0">
-            Vote: {myVote}
+            {myVote}
           </span>
         )}
       </div>

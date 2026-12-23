@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Globe } from 'lucide-react';
 import { DevChaosToolbar } from './components/DevChaosToolbar';
 import { EvalBar } from './components/EvalBar';
 import { HeaderHUD } from './components/HeaderHUD';
@@ -124,34 +123,25 @@ export default function App() {
             onCastVote={castVote}
           />
 
-          {/* Recent Move History Strip */}
+          {/* Recent Moves Strip */}
           {state.moveHistory.length > 0 && (
-            <section className="bg-surface border border-borderline rounded-xl p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-300">Move Feed</span>
-                <span className="font-mono text-slate-500 inline-flex items-center gap-1">
-                  <Globe className="w-3 h-3" />
-                  {state.moveHistory.length} plies
+            <section className="flex flex-wrap gap-1.5 px-1 max-h-20 overflow-y-auto">
+              {state.moveHistory.slice(-18).map((mv) => (
+                <span
+                  key={mv.ply}
+                  className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${
+                    mv.is_blunder
+                      ? 'border-urgent/60 bg-urgent/15 text-red-200'
+                      : mv.team === 'CHAMPION'
+                        ? 'border-borderline bg-surface text-champion'
+                        : 'border-borderline bg-surface text-world'
+                  }`}
+                >
+                  {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}. ` : ''}
+                  {mv.san}
+                  {mv.is_blunder ? '??' : ''}
                 </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                {state.moveHistory.slice(-16).map((mv) => (
-                  <span
-                    key={mv.ply}
-                    className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${
-                      mv.is_blunder
-                        ? 'border-urgent/60 bg-urgent/15 text-red-200'
-                        : mv.team === 'CHAMPION'
-                          ? 'border-borderline bg-obsidian text-champion'
-                          : 'border-borderline bg-obsidian text-world'
-                    }`}
-                  >
-                    {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}. ` : ''}
-                    {mv.san}
-                    {mv.is_blunder ? '??' : ''}
-                  </span>
-                ))}
-              </div>
+              ))}
             </section>
           )}
         </aside>

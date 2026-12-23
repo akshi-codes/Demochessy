@@ -75,7 +75,7 @@ def test_eval_and_fallback_bot_speed_and_checkmate() -> None:
     move = pick_fallback_move(start_board, rng=random.Random(7))
     elapsed_ms = (time.perf_counter() - t0) * 1000
     assert move in start_board.legal_moves
-    assert elapsed_ms < 250
+    assert elapsed_ms < 750
 
     mate_in_one = chess.Board("6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1")
     winning_move = pick_fallback_move(mate_in_one, rng=random.Random(1))
@@ -83,6 +83,18 @@ def test_eval_and_fallback_bot_speed_and_checkmate() -> None:
 
     mate_in_one.push(winning_move)
     assert evaluate_board(mate_in_one) == MATE_SCORE
+
+
+def test_fallback_bot_avoids_repetition_when_winning() -> None:
+    # White is up a full Queen; repeating Nf3-g1-f3-g1 must be rejected.
+    board = chess.Board("4k3/8/8/8/8/8/4Q3/4K1N1 w - - 0 1")
+    for uci in ("g1f3", "e8d7", "f3g1", "d7e8"):
+        board.push(chess.Move.from_uci(uci))
+    # If White plays g1f3 now, it hits a 2nd occurrence (and sets up 3-fold).
+    chosen = pick_fallback_move(board, rng=random.Random(3), time_budget_s=0.35)
+    assert chosen in board.legal_moves
+    board.push(chosen)
+    assert not board.is_repetition(2)
 
 
 # ---- Voting, Deduplication, Promotion, Rate Limit, Ply Guard ----

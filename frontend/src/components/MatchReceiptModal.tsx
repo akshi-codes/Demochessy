@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { toBlob } from 'html-to-image';
-import { Check, Copy, Crown, Download, Eye, Share2, Skull, Sparkles, Trophy, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, Share2, Skull, Sparkles, Trophy, X } from 'lucide-react';
 import type { MatchReceipt } from '../types';
 import { formatTermination } from '../utils/evalFormat';
 import { CountryFlag } from './CountryFlag';
@@ -77,31 +77,31 @@ export function MatchReceiptModal({
     receipt.next_champion.reign_wins === receipt.next_champion.best_reign;
 
   const headline = isDraw
-    ? `DRAW BY ${formatTermination(receipt.termination).toUpperCase()} IN ${receipt.total_moves} MOVES`
+    ? `Draw · ${formatTermination(receipt.termination)}`
     : receipt.next_champion.crowned
-      ? `${receipt.next_champion.name.toUpperCase()} DETHRONED ${receipt.previous_champion.name.toUpperCase()} IN ${receipt.total_moves} MOVES`
-      : `${receipt.next_champion.name.toUpperCase()} DEFENDS THE CROWN (${receipt.next_champion.reign_wins}W STREAK)`;
+      ? `${receipt.next_champion.name} beat ${receipt.previous_champion.name} in ${receipt.total_moves}`
+      : `${receipt.next_champion.name} defends · ${receipt.next_champion.reign_wins}W`;
 
   const tweetText = (() => {
     const lines = [
-      `WorldBoard #${receipt.game_id}: ${
+      `Demochessy #${receipt.game_id}: ${
         isDraw
           ? `Draw (${formatTermination(receipt.termination)}) in ${receipt.total_moves} moves`
           : receipt.next_champion.crowned
-            ? `${receipt.next_champion.name} dethroned ${receipt.previous_champion.name} in ${receipt.total_moves} moves!`
-            : `${receipt.next_champion.name} defended the crown (${receipt.next_champion.reign_wins}W streak) in ${receipt.total_moves} moves!`
+            ? `${receipt.next_champion.name} beat ${receipt.previous_champion.name} in ${receipt.total_moves} moves`
+            : `${receipt.next_champion.name} defended (${receipt.next_champion.reign_wins}W streak) in ${receipt.total_moves} moves`
       }`,
     ];
     if (receipt.mvp_country) {
-      lines.push(`MVP: ${receipt.mvp_country.name} (${receipt.mvp_country.share_pct}% winning votes)`);
+      lines.push(`MVP: ${receipt.mvp_country.name} (${receipt.mvp_country.share_pct}%)`);
     }
     if (receipt.biggest_blunder) {
       lines.push(
-        `Biggest Blunder: Move ${receipt.biggest_blunder.move_number} ${receipt.biggest_blunder.san} (${receipt.biggest_blunder.votes} votes)`,
+        `Blunder: M${receipt.biggest_blunder.move_number} ${receipt.biggest_blunder.san} (${receipt.biggest_blunder.votes}v)`,
       );
     }
     if (syncVotesCast > 0) {
-      lines.push(`My Hive-Mind Sync: ${syncRate}% (${syncVotesCast} votes)`);
+      lines.push(`Sync: ${syncRate}% (${syncVotesCast} votes)`);
     }
     lines.push(typeof window !== 'undefined' ? window.location.origin : '');
     return lines.filter(Boolean).join('\n');
@@ -222,16 +222,17 @@ export function MatchReceiptModal({
           >
             {/* Card Header */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Crown className="w-4 h-4 text-champion-crown" />
-                <span className="font-mono text-[11px] font-bold tracking-widest text-slate-300 uppercase">
-                  WORLDBOARD • MATCH #{receipt.game_id}
+              <div className="flex items-baseline gap-2">
+                <span className="font-display font-extrabold tracking-[-0.04em] text-base leading-none">
+                  <span className="text-slate-50">Demo</span>
+                  <span className="text-champion italic">chessy</span>
                 </span>
+                <span className="font-mono text-[11px] text-slate-500">#{receipt.game_id}</span>
               </div>
               {isNewRecord && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-champion-crown/20 border border-champion-crown/60 text-[10px] font-mono font-bold text-champion-crown">
                   <Sparkles className="w-3 h-3" />
-                  RECORD REIGN
+                  RECORD
                 </span>
               )}
             </div>
@@ -283,10 +284,10 @@ export function MatchReceiptModal({
               </div>
             </div>
 
-            {/* 3 Viral Stat Tiles */}
+            {/* 3 Stat Tiles */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono uppercase text-slate-400">MVP Country</span>
+                <span className="text-[10px] font-mono text-slate-400">MVP</span>
                 {receipt.mvp_country ? (
                   <div className="flex items-center gap-1.5 min-w-0">
                     <CountryFlag
@@ -303,15 +304,15 @@ export function MatchReceiptModal({
                   </div>
                 ) : (
                   <span className="font-mono text-xs text-slate-400">
-                    {isDraw ? 'Draw — None' : 'Auto-Pilot'}
+                    {isDraw ? 'None' : 'Auto-Pilot'}
                   </span>
                 )}
               </div>
 
               <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono uppercase text-slate-400 inline-flex items-center gap-1">
+                <span className="text-[10px] font-mono text-slate-400 inline-flex items-center gap-1">
                   <Skull className="w-3 h-3 text-urgent" />
-                  Biggest Blunder
+                  Blunder
                 </span>
                 {receipt.biggest_blunder ? (
                   <div className="flex items-center justify-between gap-1 min-w-0">
@@ -323,26 +324,21 @@ export function MatchReceiptModal({
                     </span>
                   </div>
                 ) : (
-                  <span className="font-mono text-xs text-emerald-400">Clean game</span>
+                  <span className="font-mono text-xs text-emerald-400">None</span>
                 )}
               </div>
 
               <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono uppercase text-slate-400">Your Sync</span>
+                <span className="text-[10px] font-mono text-slate-400">Sync</span>
                 {syncVotesCast > 0 ? (
                   <span className="font-mono text-xs font-bold text-slate-100">
                     {syncRate}%{' '}
-                    <span className="font-normal text-slate-400">({syncVotesCast} votes)</span>
+                    <span className="font-normal text-slate-400">({syncVotesCast}v)</span>
                   </span>
                 ) : (
-                  <span className="font-mono text-xs text-slate-400">Spectated</span>
+                  <span className="font-mono text-xs text-slate-400">Watched</span>
                 )}
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-0.5">
-              <span>KING OF THE HILL • COUNTRY VS. THE WORLD</span>
-              <span>worldboard</span>
             </div>
           </div>
 

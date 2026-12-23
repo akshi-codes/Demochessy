@@ -40,20 +40,19 @@ export function VoteLeaderboard({
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-bold tracking-tight text-slate-100">Live Votes</h2>
-          <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-obsidian border border-borderline text-slate-300">
-            {totalVotes}
+          <span className="font-mono text-xs text-slate-400">
+            Votes <strong className="text-slate-100">{totalVotes}</strong>
           </span>
           {isDeadHeat && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-urgent/20 border border-urgent text-[10px] font-mono font-bold text-urgent animate-pulse-urgent">
               <Flame className="w-3 h-3" />
-              DEAD HEAT
+              TIE
             </span>
           )}
         </div>
         {syncVotesCast > 0 && (
-          <span className="font-mono text-[11px] text-slate-400">
-            Sync <strong className="text-slate-100">{syncRate}%</strong>
+          <span className="font-mono text-[11px] text-slate-500">
+            {syncRate}% sync
           </span>
         )}
       </div>
@@ -61,10 +60,8 @@ export function VoteLeaderboard({
       {/* Candidate List */}
       <div className="flex flex-col gap-1.5">
         {candidates.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-borderline bg-obsidian/40 px-3 py-4 text-center text-xs text-slate-400">
-            {phase === 'COOLDOWN'
-              ? 'Next round starting shortly…'
-              : 'No votes yet this turn. First vote takes the lead (0 votes → Auto-Pilot).'}
+          <div className="rounded-lg border border-dashed border-borderline bg-obsidian/40 px-3 py-3 text-center text-xs text-slate-500">
+            {phase === 'COOLDOWN' ? 'Next game soon' : 'No votes yet'}
           </div>
         ) : (
           candidates.slice(0, 5).map((cand, index) => {

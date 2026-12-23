@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Crown, Globe, RotateCcw, Volume2, VolumeX, Wifi, WifiOff, X, Flag } from 'lucide-react';
+import { Globe, RotateCcw, Volume2, VolumeX, Wifi, WifiOff, X } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, SeriesStats, Team } from '../types';
 import { CountryFlag } from './CountryFlag';
 
@@ -46,35 +46,31 @@ export function HeaderHUD({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progress);
   const ringColor = isUrgent ? '#EF4444' : turn === 'CHAMPION' ? '#38BDF8' : '#FB923C';
-  const totalOnline = onlineCounts.CHAMPION + onlineCounts.WORLD;
 
   return (
-    <header className="w-full max-w-6xl mx-auto flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2 bg-surface border border-borderline rounded-xl px-2.5 sm:px-4 py-2">
-        {/* Brand + Match ID */}
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Crown className="w-4 h-4 text-champion-crown" />
-            <span className="font-bold tracking-tight text-sm sm:text-base text-slate-100">
-              WorldBoard
-            </span>
-          </div>
-          <span className="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-obsidian border border-borderline text-slate-400">
+    <header className="w-full max-w-6xl mx-auto flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2 bg-surface border border-borderline rounded-xl px-2.5 sm:px-4 py-1.5">
+        {/* Clean text wordmark (no logo icon) */}
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="font-display font-extrabold tracking-[-0.04em] text-[17px] sm:text-xl leading-none select-none">
+            <span className="text-slate-50">Demo</span>
+            <span className="text-champion italic">chessy</span>
+          </span>
+          <span className="hidden sm:inline font-mono text-[11px] text-slate-500">
             #{gameId}
           </span>
           <span
-            className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 ml-1"
-            title="All-time King of the Hill series"
+            className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 ml-1"
+            title="All-time score"
           >
             <span className="text-champion">{series.champion_defenses}</span>
             <span>–</span>
             <span className="text-world">{series.world_wins}</span>
-            <span className="text-slate-600">({series.draws}D)</span>
           </span>
         </div>
 
-        {/* Center Matchup Pill (compact on mobile) */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        {/* Matchup counts */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <div
             className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
               turn === 'CHAMPION' && phase === 'VOTING'
@@ -92,7 +88,7 @@ export function HeaderHUD({
             )}
           </div>
 
-          <span className="text-[10px] font-mono uppercase text-slate-500">vs</span>
+          <span className="text-[10px] font-mono text-slate-600">vs</span>
 
           <div
             className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
@@ -107,12 +103,9 @@ export function HeaderHUD({
           </div>
         </div>
 
-        {/* Right Controls: Countdown Ring + Flip + Mute */}
-        <div className="flex items-center gap-1 shrink-0">
-          <div
-            className="relative flex items-center justify-center w-9 h-9"
-            title={phase === 'VOTING' ? 'Turn timer' : 'Next match cooldown'}
-          >
+        {/* Timer + Controls */}
+        <div className="flex items-center gap-0.5 shrink-0">
+          <div className="relative flex items-center justify-center w-9 h-9">
             <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
               <circle cx="18" cy="18" r={radius} fill="none" stroke="#1F2737" strokeWidth="3" />
               <circle
@@ -140,7 +133,7 @@ export function HeaderHUD({
             type="button"
             onClick={onFlipBoard}
             aria-label="Flip board"
-            className="flex items-center justify-center w-11 h-11 rounded-lg border border-transparent hover:border-borderline hover:bg-obsidian/80 text-slate-300 hover:text-slate-100 focus:outline-none focus:ring-2 focus:ring-champion/50"
+            className="flex items-center justify-center w-11 h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -149,63 +142,55 @@ export function HeaderHUD({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            className="flex items-center justify-center w-11 h-11 rounded-lg border border-transparent hover:border-borderline hover:bg-obsidian/80 text-slate-300 hover:text-slate-100 focus:outline-none focus:ring-2 focus:ring-champion/50"
+            className="flex items-center justify-center w-11 h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
           >
-            {muted ? <VolumeX className="w-4 h-4 text-slate-500" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? <VolumeX className="w-4 h-4 text-slate-600" /> : <Volume2 className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Compact Status Sub-Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] sm:text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Minimal status line */}
+      <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
+        <div className="flex items-center gap-2.5 min-w-0">
           {connected ? (
             <span className="inline-flex items-center gap-1 text-emerald-400 font-mono">
-              <Wifi className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">LIVE</span>
-              <span className="text-slate-500">· {totalOnline}</span>
+              <Wifi className="w-3 h-3" />
+              <span className="hidden xs:inline">live</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-amber-400 font-mono">
-              <WifiOff className="w-3.5 h-3.5" />
-              {reconnecting ? 'RECONNECTING…' : 'OFFLINE'}
+              <WifiOff className="w-3 h-3" />
+              {reconnecting ? 'reconnecting' : 'offline'}
             </span>
           )}
 
           {you && (
             <span className="inline-flex items-center gap-1.5 text-slate-300 truncate">
-              <span className="text-slate-500">You:</span>
               <CountryFlag code={you.country} label={you.country_name} className="w-4 h-3 rounded-[2px]" />
-              <span className={you.team === 'CHAMPION' ? 'text-champion font-semibold' : 'text-world font-semibold'}>
-                {you.team === 'CHAMPION' ? 'Champion (White)' : 'World (Black)'}
+              <span className={you.team === 'CHAMPION' ? 'text-champion font-medium' : 'text-world font-medium'}>
+                {you.team === 'CHAMPION' ? 'White' : 'Black'}
               </span>
               {!you.can_vote && (
-                <span className="px-1.5 py-0.5 rounded bg-obsidian border border-borderline text-[10px] font-mono text-slate-400">
-                  SPECTATOR
-                </span>
+                <span className="font-mono text-[10px] text-slate-500">watching</span>
               )}
             </span>
           )}
         </div>
 
-        {/* Dismissible Coming Soon Banner */}
         {!bannerDismissed && (
-          <div className="flex items-center gap-1.5 bg-surface/90 border border-borderline rounded-full pl-2.5 pr-1 py-0.5 max-w-full">
+          <div className="flex items-center gap-1 bg-surface border border-borderline rounded-full pl-2.5 pr-1 py-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setBannerExpanded((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white focus:outline-none truncate"
+              className="text-[11px] text-slate-400 hover:text-slate-100 whitespace-nowrap"
             >
-              <Flag className="w-3 h-3 text-champion-crown shrink-0" />
-              <span className="truncate">
-                <strong className="text-slate-100">1v1 Country Derbies</strong> — Coming Soon
-              </span>
+              1v1 derbies soon
             </button>
             <button
               type="button"
               onClick={() => setBannerDismissed(true)}
-              aria-label="Dismiss coming soon banner"
-              className="flex items-center justify-center w-6 h-6 rounded-full text-slate-500 hover:text-slate-200 hover:bg-obsidian/80 shrink-0"
+              aria-label="Dismiss"
+              className="flex items-center justify-center w-5 h-5 rounded-full text-slate-500 hover:text-slate-200"
             >
               <X className="w-3 h-3" />
             </button>
@@ -214,17 +199,8 @@ export function HeaderHUD({
       </div>
 
       {!bannerDismissed && bannerExpanded && (
-        <div className="bg-surface border border-borderline rounded-lg px-3 py-2 text-xs text-slate-300 flex items-center justify-between gap-3">
-          <span>
-            Once live traffic scales up, WorldBoard will unlock direct head-to-head country showdowns alongside King of the Hill.
-          </span>
-          <button
-            type="button"
-            onClick={() => setBannerExpanded(false)}
-            className="text-champion hover:underline shrink-0 font-medium"
-          >
-            Got it
-          </button>
+        <div className="px-2 text-[11px] text-slate-400">
+          Direct country vs. country matches open once daily traffic grows.
         </div>
       )}
     </header>
