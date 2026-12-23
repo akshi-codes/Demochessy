@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
+import chess
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from app.bot_worker import BotExecutor
 from app.config import Settings
 from app.main import create_app
+from app.security import mint_session_token, verify_session_token
 from app.store import StateStore
+from app.ws_hub import WsHub
 
 
 def make_app(
@@ -16,7 +22,9 @@ def make_app(
     turn_seconds: float = 10.0,
     allow_country_override: bool = True,
     allow_dev_tools: bool = True,
-    max_clients_per_ip: int = 8,
+    max_clients_per_ip: int = 50,
+    max_total_connections: int = 1500,
+    turnstile_secret_key: str = "",
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",),
 ):
     settings = Settings(
@@ -27,11 +35,14 @@ def make_app(
         allow_country_override=allow_country_override,
         allow_dev_tools=allow_dev_tools,
         max_clients_per_ip=max_clients_per_ip,
+        max_total_connections=max_total_connections,
+        turnstile_secret_key=turnstile_secret_key,
+        session_secret="test-session-secret-key",
         allowed_origins=allowed_origins,
         data_dir=tmp_path,
     )
     store = StateStore(tmp_path, initial_champion_country="IN")
-    return create_app(settings=settings, store=store)
+    return create_app(settings=settings, store=store, use_process_pool=False)
 
 
 def _receive_until_type(ws, target_type: str, max_frames: int = 20) -> dict:
@@ -173,3 +184,94 @@ def test_ws_turn_rollover_human_and_bot_fallback(tmp_path: Path) -> None:
             assert move2["by_team"] == "WORLD"
             assert move2["was_bot_fallback"] is True
             assert move2["next_turn"] == "CHAMPION"
+
+
+def test_prod_disables_docs_and_enforces_max_total_connections(tmp_path: Path) -> None:
+    app = make_app(tmp_path, allow_dev_tools=False, max_total_connections=1)
+    with TestClient(app) as client:
+        assert client.get("/docs").status_code == 404
+        assert client.get("/redoc").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+
+        with client.websocket_connect("/ws?client_id=cap-client-01&country=IN") as ws1:
+            assert ws1.receive_json()["type"] == "state_sync"
+            try:
+                with client.websocket_connect("/ws?client_id=cap-client-02&country=US") as ws2:
+                    ws2.receive_json()
+                raise AssertionError("Expected 2nd connection to be rejected with 1013.")
+            except WebSocketDisconnect as exc:
+                assert exc.code == 1013
+
+
+def test_turnstile_session_gate_and_hmac_token(tmp_path: Path) -> None:
+    token = mint_session_token("my-secret", "cid-abc-123", ttl_seconds=60, now_s=1000)
+    assert verify_session_token("my-secret", token, now_s=1020) == "cid-abc-123"
+    assert verify_session_token("wrong-secret", token, now_s=1020) is None
+    assert verify_session_token("my-secret", token, now_s=1200) is None
+
+    app = make_app(tmp_path, turnstile_secret_key="cf-secret")
+    with TestClient(app) as client:
+        # Missing/invalid token cannot open /ws.
+        try:
+            with client.websocket_connect("/ws?client_id=no-token-01") as ws:
+                ws.receive_json()
+            raise AssertionError("Expected missing token to be rejected.")
+        except WebSocketDisconnect as exc:
+            assert exc.code == 1008
+
+        # Failed Turnstile verify returns 403.
+        with patch("app.main.verify_turnstile_token", new=AsyncMock(return_value=False)):
+            bad = client.post("/api/session", json={"turnstile_token": "bad"})
+            assert bad.status_code == 403
+
+        # Successful Turnstile verify mints token accepted by /ws.
+        with patch("app.main.verify_turnstile_token", new=AsyncMock(return_value=True)):
+            good = client.post(
+                "/api/session",
+                json={"turnstile_token": "ok", "client_id": "verified-user-1"},
+            )
+            assert good.status_code == 200
+            signed = good.json()["token"]
+
+        with client.websocket_connect(f"/ws?token={signed}&country=IN") as ws:
+            sync = ws.receive_json()
+            assert sync["you"]["client_id"] == "verified-user-1"
+
+
+async def test_ws_hub_evicts_slow_socket_without_blocking_fast() -> None:
+    class FakeWs:
+        def __init__(self, delay_s: float) -> None:
+            self.delay_s = delay_s
+            self.headers: dict[str, str] = {}
+            self.sent: list[str] = []
+
+        async def send_text(self, payload: str) -> None:
+            await asyncio.sleep(self.delay_s)
+            self.sent.append(payload)
+
+    hub = WsHub(max_clients_per_ip=50, max_total_connections=10, send_timeout_s=0.1)
+    fast = FakeWs(delay_s=0.0)
+    slow = FakeWs(delay_s=0.5)
+    hub.register(fast, "fast-1", "IN", "1.2.3.4")  # type: ignore[arg-type]
+    hub.register(slow, "slow-1", "US", "1.2.3.5")  # type: ignore[arg-type]
+
+    t0 = time.monotonic()
+    await hub.broadcast_text('{"type":"vote_tick"}')
+    elapsed = time.monotonic() - t0
+
+    assert elapsed < 0.35
+    assert fast.sent == ['{"type":"vote_tick"}']
+    assert hub.connection_count == 1
+
+
+async def test_bot_executor_process_pool_returns_legal_move() -> None:
+    board = chess.Board()
+    for uci in ("g1f3", "g8f6", "f3g1", "f6g8"):
+        board.push(chess.Move.from_uci(uci))
+
+    executor = BotExecutor(use_process_pool=True)
+    try:
+        move = await executor.pick_move(board, timeout_s=1.2)
+        assert move in board.legal_moves
+    finally:
+        executor.shutdown()

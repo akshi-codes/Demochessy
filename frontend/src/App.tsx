@@ -5,6 +5,7 @@ import { HeaderHUD } from './components/HeaderHUD';
 import { LiveBoard } from './components/LiveBoard';
 import { MatchReceiptModal } from './components/MatchReceiptModal';
 import { PromotionPollBar } from './components/PromotionPollBar';
+import { SupportStrip } from './components/SupportStrip';
 import { VoteLeaderboard } from './components/VoteLeaderboard';
 import { useWorldBoardWS } from './hooks/useWorldBoardWS';
 import { soundEngine } from './utils/sounds';
@@ -160,6 +161,10 @@ export default function App() {
         </aside>
       </main>
 
+      <footer className="w-full max-w-6xl mx-auto pt-1">
+        <SupportStrip country={state.you?.country ?? null} compact />
+      </footer>
+
       <DevChaosToolbar
         currentCountry={countryOverride}
         activeCountry={state.you?.country ?? null}
@@ -175,6 +180,7 @@ export default function App() {
           cooldownDurationMs={state.turnDurationMs}
           syncRate={state.syncRate}
           syncVotesCast={state.syncVotesCast}
+          userCountry={state.you?.country ?? null}
         />
       )}
     </div>

@@ -11,11 +11,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from app.chess_eval import pick_fallback_move
+from app.bot_worker import BotExecutor
 from app.config import Settings, load_settings
 from app.game_manager import GameManager
 from app.geo import resolve_country
@@ -26,6 +26,12 @@ from app.models import (
     PingMessage,
     PongMessage,
 )
+from app.security import (
+    SlidingWindowLimiter,
+    mint_session_token,
+    verify_session_token,
+    verify_turnstile_token,
+)
 from app.sim import DevCrowdSimulator
 from app.store import StateStore
 from app.ws_hub import WsHub, extract_client_ip
@@ -33,7 +39,12 @@ from app.ws_hub import WsHub, extract_client_ip
 _CLIENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 _LOOP_SLEEP_S = 0.05
 _HEARTBEAT_INTERVAL_MS = 1000
-_logger = logging.getLogger("worldboard")
+_logger = logging.getLogger("demochessy")
+
+
+class SessionRequest(BaseModel):
+    turnstile_token: str = ""
+    client_id: str | None = None
 
 
 def _now_ms() -> int:
@@ -44,6 +55,21 @@ def _normalize_client_id(raw: str | None) -> str:
     if raw and _CLIENT_ID_PATTERN.match(raw.strip()):
         return raw.strip()
     return str(uuid.uuid4())
+
+
+def _extract_http_ip(request: Request) -> str:
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        return cf_ip.strip()
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and forwarded.strip():
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip and real_ip.strip():
+        return real_ip.strip()
+    return request.client.host if request.client is not None else "unknown"
 
 
 def _is_origin_allowed(origin: str | None, allowed_origins: tuple[str, ...]) -> bool:
@@ -61,6 +87,7 @@ async def _run_game_loop(
     gm: GameManager,
     hub: WsHub,
     sim: DevCrowdSimulator,
+    bot: BotExecutor,
 ) -> None:
     last_tick_ms = 0
     while True:
@@ -73,8 +100,10 @@ async def _run_game_loop(
                 if now >= gm.turn_ends_at_ms:
                     fallback_move = None
                     if not gm.has_votes:
-                        board_copy = gm.board.copy(stack=True)
-                        fallback_move = await asyncio.to_thread(pick_fallback_move, board_copy)
+                        fallback_move = await bot.pick_move(
+                            gm.board.copy(stack=True),
+                            timeout_s=settings.bot_timeout_s,
+                        )
                     resolution = gm.execute_turn(now_ms=now, fallback_move=fallback_move)
                     sim.reset_turn()
                     await hub.broadcast_model(resolution.move_executed)
@@ -105,8 +134,7 @@ async def _run_game_loop(
         except asyncio.CancelledError:
             raise
         except Exception:
-            # Keep the authoritative loop alive even if an unexpected error occurs on one tick.
-            _logger.exception("Unhandled error in WorldBoard game loop tick")
+            _logger.exception("Unhandled error in Demochessy game loop tick")
 
         await asyncio.sleep(_LOOP_SLEEP_S)
 
@@ -115,6 +143,7 @@ def create_app(
     settings: Settings | None = None,
     store: StateStore | None = None,
     game_manager: GameManager | None = None,
+    use_process_pool: bool = True,
 ) -> FastAPI:
     cfg = settings if settings is not None else load_settings()
     state_store = store if store is not None else StateStore(
@@ -122,34 +151,45 @@ def create_app(
         initial_champion_country=cfg.initial_champion_country,
     )
     gm = game_manager if game_manager is not None else GameManager(settings=cfg, store=state_store)
-    hub = WsHub(max_clients_per_ip=cfg.max_clients_per_ip)
+    hub = WsHub(
+        max_clients_per_ip=cfg.max_clients_per_ip,
+        max_total_connections=cfg.max_total_connections,
+        send_timeout_s=cfg.ws_send_timeout_s,
+    )
     sim = DevCrowdSimulator()
+    bot = BotExecutor(use_process_pool=use_process_pool)
+    session_limiter = SlidingWindowLimiter(limit=cfg.session_rate_limit_per_min, window_s=60.0)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        loop_task = asyncio.create_task(_run_game_loop(cfg, gm, hub, sim))
+        loop_task = asyncio.create_task(_run_game_loop(cfg, gm, hub, sim, bot))
         try:
             yield
         finally:
             loop_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await loop_task
+            bot.shutdown()
 
     app = FastAPI(
-        title="WorldBoard API",
-        version="0.2.0",
+        title="Demochessy API",
+        version="1.0.0",
         lifespan=lifespan,
+        docs_url="/docs" if cfg.allow_dev_tools else None,
+        redoc_url="/redoc" if cfg.allow_dev_tools else None,
+        openapi_url="/openapi.json" if cfg.allow_dev_tools else None,
     )
     app.state.settings = cfg
     app.state.game_manager = gm
     app.state.ws_hub = hub
     app.state.sim = sim
+    app.state.bot = bot
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.allowed_origins),
         allow_credentials=True,
-        allow_methods=["GET", "OPTIONS"],
+        allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -162,6 +202,7 @@ def create_app(
             "ply": gm.ply,
             "champion": gm.champion_code,
             "connections": hub.connection_count,
+            "max_connections": cfg.max_total_connections,
         }
 
     @app.get("/api/state")
@@ -187,19 +228,59 @@ def create_app(
             "dev_sim_enabled": gm.dev_sim_enabled,
         }
 
+    @app.post("/api/session")
+    async def create_session(payload: SessionRequest, request: Request) -> dict[str, Any]:
+        raw_ip = _extract_http_ip(request)
+        ip_hash = hub.hash_ip(raw_ip)
+        if not session_limiter.allow(ip_hash):
+            raise HTTPException(status_code=429, detail="Too many session requests.")
+
+        if cfg.turnstile_enabled:
+            ok = await verify_turnstile_token(
+                secret_key=cfg.turnstile_secret_key,
+                token=payload.turnstile_token,
+                remote_ip=raw_ip,
+            )
+            if not ok:
+                raise HTTPException(status_code=403, detail="Bot verification failed.")
+
+        client_id = _normalize_client_id(payload.client_id)
+        token = mint_session_token(
+            secret=cfg.session_secret,
+            client_id=client_id,
+            ttl_seconds=cfg.session_ttl_seconds,
+        )
+        return {
+            "token": token,
+            "client_id": client_id,
+            "expires_in": cfg.session_ttl_seconds,
+        }
+
     @app.websocket("/ws")
     async def websocket_endpoint(
         websocket: WebSocket,
         client_id: str | None = Query(default=None),
         country: str | None = Query(default=None),
+        token: str | None = Query(default=None),
     ) -> None:
         origin = websocket.headers.get("origin")
         if not _is_origin_allowed(origin, cfg.allowed_origins):
             await websocket.close(code=1008)
             return
 
+        if not hub.can_accept_connection():
+            await websocket.close(code=1013)
+            return
+
+        verified_client_id: str | None = None
+        if cfg.turnstile_enabled:
+            verified_client_id = verify_session_token(cfg.session_secret, token)
+            if verified_client_id is None:
+                await websocket.close(code=1008)
+                return
+
         await websocket.accept()
-        resolved_client_id = _normalize_client_id(client_id)
+        resolved_client_id = verified_client_id or _normalize_client_id(client_id)
         resolved_country = resolve_country(
             websocket.headers,
             query_country=country,

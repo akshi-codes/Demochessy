@@ -4,7 +4,134 @@ import { soundEngine } from '../utils/sounds';
 
 const CLIENT_ID_KEY = 'worldboard_client_id';
 const COUNTRY_OVERRIDE_KEY = 'worldboard_dev_country';
+const SESSION_TOKEN_KEY = 'demochessy_session_token';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+interface TurnstileApi {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      size?: string;
+      callback?: (token: string) => void;
+      'error-callback'?: () => void;
+      'expired-callback'?: () => void;
+    },
+  ) => string;
+  remove?: (widgetId: string) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+let turnstileScriptPromise: Promise<void> | null = null;
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('No window'));
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      turnstileScriptPromise = null;
+      reject(new Error('Failed to load Turnstile script'));
+    };
+    document.head.appendChild(script);
+  });
+  return turnstileScriptPromise;
+}
+
+async function getTurnstileChallengeToken(siteKey: string): Promise<string> {
+  await loadTurnstileScript();
+  const api = window.turnstile;
+  if (!api) throw new Error('Turnstile unavailable');
+  return new Promise<string>((resolve, reject) => {
+    const container = document.createElement('div');
+    container.style.position = 'fixed';
+    container.style.bottom = '-100px';
+    container.style.left = '-100px';
+    document.body.appendChild(container);
+    let settled = false;
+    let widgetId: string | null = null;
+    const cleanup = () => {
+      if (widgetId && api.remove) {
+        try {
+          api.remove(widgetId);
+        } catch {
+          // Ignore cleanup errors.
+        }
+      }
+      container.remove();
+    };
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Turnstile timed out'));
+      }
+    }, 10_000);
+    widgetId = api.render(container, {
+      sitekey: siteKey,
+      size: 'invisible',
+      callback: (token) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        cleanup();
+        resolve(token);
+      },
+      'error-callback': () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        cleanup();
+        reject(new Error('Turnstile error'));
+      },
+    });
+  });
+}
+
+async function ensureSessionToken(clientId: string): Promise<string | null> {
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
+  if (!siteKey) return null;
+
+  try {
+    const raw = sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { token: string; expMs: number };
+      if (parsed.token && parsed.expMs > Date.now() + 60_000) {
+        return parsed.token;
+      }
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+
+  const cfToken = await getTurnstileChallengeToken(siteKey);
+  const res = await fetch('/api/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ turnstile_token: cfToken, client_id: clientId }),
+  });
+  if (!res.ok) throw new Error(`Session failed: ${res.status}`);
+  const data = (await res.json()) as { token: string; expires_in: number };
+  try {
+    sessionStorage.setItem(
+      SESSION_TOKEN_KEY,
+      JSON.stringify({ token: data.token, expMs: Date.now() + data.expires_in * 1000 }),
+    );
+  } catch {
+    // Ignore storage write errors.
+  }
+  return data.token;
+}
 
 function getOrCreateClientId(): string {
   try {
@@ -44,7 +171,11 @@ export function readInitialCountryOverride(): string | null {
   return null;
 }
 
-function buildWsUrl(clientId: string, countryOverride: string | null): string {
+function buildWsUrl(
+  clientId: string,
+  countryOverride: string | null,
+  sessionToken: string | null,
+): string {
   const configured = import.meta.env.VITE_WS_URL?.trim();
   let base: string;
   if (configured) {
@@ -57,6 +188,9 @@ function buildWsUrl(clientId: string, countryOverride: string | null): string {
   url.searchParams.set('client_id', clientId);
   if (countryOverride) {
     url.searchParams.set('country', countryOverride);
+  }
+  if (sessionToken) {
+    url.searchParams.set('token', sessionToken);
   }
   return url.toString();
 }
@@ -394,37 +528,62 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
 
     const connect = () => {
       clearTimers();
-      const url = buildWsUrl(clientIdRef.current, countryOverride);
-      const ws = new WebSocket(url);
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        reconnectAttemptRef.current = 0;
-        setState((prev) => ({ ...prev, connected: true, reconnecting: false }));
-      };
-
-      ws.onmessage = (event) => {
+      void (async () => {
+        let sessionToken: string | null = null;
         try {
-          const parsed = JSON.parse(event.data as string) as ServerMessage;
-          if (parsed && typeof parsed.type === 'string') {
-            handleMessage(parsed);
-          }
+          sessionToken = await ensureSessionToken(clientIdRef.current);
         } catch {
-          // Ignore malformed frame.
+          if (intentionalCloseRef.current) return;
+          setState((prev) => ({ ...prev, connected: false, reconnecting: true }));
+          const jitter = Math.floor(Math.random() * 500);
+          const delay = Math.min(8000, 500 * 2 ** reconnectAttemptRef.current) + jitter;
+          reconnectAttemptRef.current += 1;
+          reconnectTimerRef.current = window.setTimeout(connect, delay);
+          return;
         }
-      };
-
-      ws.onclose = () => {
-        if (wsRef.current === ws) {
-          wsRef.current = null;
-        }
-        setState((prev) => ({ ...prev, connected: false }));
         if (intentionalCloseRef.current) return;
-        setState((prev) => ({ ...prev, reconnecting: true }));
-        const delay = Math.min(8000, 400 * 2 ** reconnectAttemptRef.current);
-        reconnectAttemptRef.current += 1;
-        reconnectTimerRef.current = window.setTimeout(connect, delay);
-      };
+        const url = buildWsUrl(clientIdRef.current, countryOverride, sessionToken);
+        const ws = new WebSocket(url);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          reconnectAttemptRef.current = 0;
+          setState((prev) => ({ ...prev, connected: true, reconnecting: false }));
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const parsed = JSON.parse(event.data as string) as ServerMessage;
+            if (parsed && typeof parsed.type === 'string') {
+              handleMessage(parsed);
+            }
+          } catch {
+            // Ignore malformed frame.
+          }
+        };
+
+        ws.onclose = (event) => {
+          if (wsRef.current === ws) {
+            wsRef.current = null;
+          }
+          // Clear expired/rejected session token so next reconnect refreshes it.
+          if (event.code === 1008) {
+            try {
+              sessionStorage.removeItem(SESSION_TOKEN_KEY);
+            } catch {
+              // Ignore.
+            }
+          }
+          setState((prev) => ({ ...prev, connected: false }));
+          if (intentionalCloseRef.current) return;
+          setState((prev) => ({ ...prev, reconnecting: true }));
+          // Exponential backoff + randomized jitter prevents thundering-herd reconnect spikes.
+          const jitter = Math.floor(Math.random() * 500);
+          const delay = Math.min(8000, 400 * 2 ** reconnectAttemptRef.current) + jitter;
+          reconnectAttemptRef.current += 1;
+          reconnectTimerRef.current = window.setTimeout(connect, delay);
+        };
+      })();
     };
 
     connect();

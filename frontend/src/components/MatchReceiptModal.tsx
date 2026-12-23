@@ -5,6 +5,7 @@ import { Check, Copy, Download, Eye, Share2, Skull, Sparkles, Trophy, X } from '
 import type { MatchReceipt } from '../types';
 import { formatTermination } from '../utils/evalFormat';
 import { CountryFlag } from './CountryFlag';
+import { SupportStrip } from './SupportStrip';
 
 interface MatchReceiptModalProps {
   receipt: MatchReceipt;
@@ -12,6 +13,7 @@ interface MatchReceiptModalProps {
   cooldownDurationMs: number;
   syncRate: number;
   syncVotesCast: number;
+  userCountry: string | null;
 }
 
 export function MatchReceiptModal({
@@ -20,6 +22,7 @@ export function MatchReceiptModal({
   cooldownDurationMs,
   syncRate,
   syncVotesCast,
+  userCountry,
 }: MatchReceiptModalProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -348,6 +351,11 @@ export function MatchReceiptModal({
               {feedback}
             </div>
           )}
+
+          {/* Support prompt sits OUTSIDE cardRef so exported PNG receipts stay clean */}
+          <div className="mt-3">
+            <SupportStrip country={userCountry} />
+          </div>
         </div>
 
         {/* Action Buttons */}

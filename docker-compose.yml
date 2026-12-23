@@ -13,7 +13,14 @@ services:
       ALLOW_COUNTRY_OVERRIDE: ${ALLOW_COUNTRY_OVERRIDE:-false}
       ALLOW_DEV_TOOLS: ${ALLOW_DEV_TOOLS:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
-      MAX_CLIENTS_PER_IP: ${MAX_CLIENTS_PER_IP:-8}
+      MAX_CLIENTS_PER_IP: ${MAX_CLIENTS_PER_IP:-50}
+      MAX_TOTAL_CONNECTIONS: ${MAX_TOTAL_CONNECTIONS:-1500}
+      WS_SEND_TIMEOUT_S: ${WS_SEND_TIMEOUT_S:-1.0}
+      BOT_TIMEOUT_S: ${BOT_TIMEOUT_S:-1.2}
+      SESSION_RATE_LIMIT_PER_MIN: ${SESSION_RATE_LIMIT_PER_MIN:-30}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-86400}
       DATA_DIR: /app/data
     volumes:
       - worldboard_data:/app/data
@@ -25,10 +32,25 @@ services:
       args:
         VITE_WS_URL: ${VITE_WS_URL:-}
         VITE_ALLOW_DEV_TOOLS: ${VITE_ALLOW_DEV_TOOLS:-false}
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+        VITE_BMC_URL: ${VITE_BMC_URL:-https://buymeacoffee.com/demochessy}
+        VITE_UPI_ID: ${VITE_UPI_ID:-}
     ports:
       - "5173:80"
     depends_on:
       - backend
+    restart: unless-stopped
+
+  # Optional Cloudflare Tunnel (recommended for Oracle Cloud VM: zero open inbound ports).
+  # Enable with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - frontend
     restart: unless-stopped
 
 volumes:
