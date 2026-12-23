@@ -114,6 +114,15 @@ class GameManager:
     def champion_code(self) -> str:
         return self.state.champion_code
 
+    @property
+    def has_votes(self) -> bool:
+        return bool(self._votes)
+
+    def set_dev_sim(self, enabled: bool) -> None:
+        if self.dev_sim_enabled != enabled:
+            self.dev_sim_enabled = enabled
+            self.votes_dirty = True
+
     def champion_info(self) -> ChampionInfo:
         code = self.state.champion_code
         return ChampionInfo(
