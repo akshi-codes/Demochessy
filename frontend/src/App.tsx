@@ -4,12 +4,13 @@ import { EvalBar } from './components/EvalBar';
 import { HeaderHUD } from './components/HeaderHUD';
 import { LiveBoard } from './components/LiveBoard';
 import { MatchReceiptModal } from './components/MatchReceiptModal';
+import { PromotionPollBar } from './components/PromotionPollBar';
 import { VoteLeaderboard } from './components/VoteLeaderboard';
 import { useWorldBoardWS } from './hooks/useWorldBoardWS';
 import { soundEngine } from './utils/sounds';
 
 export default function App() {
-  const { state, countryOverride, castVote, toggleDevSim, switchCountryOverride } = useWorldBoardWS();
+  const { state, countryOverride, castVote, castPromoVote, toggleDevSim, switchCountryOverride } = useWorldBoardWS();
   const [manualFlip, setManualFlip] = useState(false);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -69,8 +70,6 @@ export default function App() {
         you={state.you}
         connected={state.connected}
         reconnecting={state.reconnecting}
-        remainingMs={remainingMs}
-        turnDurationMs={state.turnDurationMs}
         muted={muted}
         onToggleMute={handleToggleMute}
         onFlipBoard={() => setManualFlip((v) => !v)}
@@ -97,6 +96,7 @@ export default function App() {
               orientation={orientation}
               candidates={state.candidates}
               myVote={state.myVote}
+              defaultPromotion={state.defaultPromotion}
               lastMove={state.lastMove}
               flashArrow={state.flashArrow}
               inCheck={state.inCheck}
@@ -108,6 +108,19 @@ export default function App() {
         </section>
 
         <aside className="flex flex-col gap-3 w-full">
+          {state.phase === 'VOTING' && state.promotionPoll && (
+            <PromotionPollBar
+              poll={state.promotionPoll}
+              canVote={
+                state.connected &&
+                Boolean(state.you?.can_vote) &&
+                state.you?.team === state.promotionPoll.team
+              }
+              myVote={state.myPromoVote}
+              onVote={castPromoVote}
+            />
+          )}
+
           <VoteLeaderboard
             phase={state.phase}
             turn={state.turn}

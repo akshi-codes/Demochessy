@@ -103,4 +103,18 @@ class DevCrowdSimulator:
 
         if cast_count > 0:
             self._last_cast_ms = now_ms
+
+        # Simulate waiting-team promotion poll votes when a pawn sits on the 7th rank.
+        poll = gm.get_promotion_poll()
+        if poll is not None and poll.total_votes < 8:
+            promo_country = gm.champion_code if poll.team == "CHAMPION" else "US"
+            bot_id = f"sim-promo-{poll.team.lower()}-{poll.total_votes}"
+            piece = self._rng.choices(("q", "r", "b", "n"), weights=(6, 1, 1, 3), k=1)[0]
+            gm.cast_promo_vote(
+                client_id=bot_id,
+                country=promo_country,
+                piece=piece,
+                can_vote=True,
+                now_ms=now_ms,
+            )
         return cast_count

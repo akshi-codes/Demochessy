@@ -1,6 +1,7 @@
 export type Team = 'CHAMPION' | 'WORLD';
 export type Phase = 'VOTING' | 'COOLDOWN';
 export type Winner = 'CHAMPION' | 'WORLD' | 'DRAW';
+export type PromoPiece = 'q' | 'r' | 'b' | 'n';
 export type Termination =
   | 'CHECKMATE'
   | 'STALEMATE'
@@ -91,6 +92,13 @@ export interface MatchReceipt {
   biggest_blunder: BlunderInfo | null;
 }
 
+export interface PromotionPoll {
+  team: Team;
+  options: Record<PromoPiece, number>;
+  leading: PromoPiece;
+  total_votes: number;
+}
+
 export interface ClientInfo {
   client_id: string;
   country: string;
@@ -98,6 +106,7 @@ export interface ClientInfo {
   team: Team;
   can_vote: boolean;
   current_vote: string | null;
+  current_promo_vote: PromoPiece | null;
 }
 
 export interface OnlineCounts {
@@ -124,6 +133,8 @@ export interface StateSyncMessage {
   last_move: MoveRecord | null;
   move_history: MoveRecord[];
   pending_receipt: MatchReceipt | null;
+  promotion_poll: PromotionPoll | null;
+  default_promotion: PromoPiece;
   dev_sim_enabled: boolean;
   you: ClientInfo;
 }
@@ -138,6 +149,8 @@ export interface VoteTickMessage {
   is_dead_heat: boolean;
   candidates: CandidateMove[];
   ticker: TickerEntry[];
+  promotion_poll: PromotionPoll | null;
+  default_promotion: PromoPiece;
   dev_sim_enabled: boolean;
 }
 
@@ -158,6 +171,7 @@ export interface MoveExecutedMessage {
   is_blunder: boolean;
   in_check: boolean;
   next_turn: Team;
+  default_promotion: PromoPiece;
   server_now_ms: number;
   turn_ends_at_ms: number;
 }
@@ -236,6 +250,9 @@ export interface WorldBoardState {
   lastMove: MoveRecord | null;
   moveHistory: MoveRecord[];
   receipt: MatchReceipt | null;
+  promotionPoll: PromotionPoll | null;
+  defaultPromotion: PromoPiece;
+  myPromoVote: PromoPiece | null;
   devSimEnabled: boolean;
   you: ClientInfo | null;
   myVote: string | null;

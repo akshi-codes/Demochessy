@@ -13,8 +13,6 @@ interface HeaderHUDProps {
   you: ClientInfo | null;
   connected: boolean;
   reconnecting: boolean;
-  remainingMs: number;
-  turnDurationMs: number;
   muted: boolean;
   onToggleMute: () => void;
   onFlipBoard: () => void;
@@ -30,22 +28,12 @@ export function HeaderHUD({
   you,
   connected,
   reconnecting,
-  remainingMs,
-  turnDurationMs,
   muted,
   onToggleMute,
   onFlipBoard,
 }: HeaderHUDProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [bannerExpanded, setBannerExpanded] = useState(false);
-
-  const clampedSec = Math.max(0, remainingMs / 1000);
-  const isUrgent = phase === 'VOTING' && remainingMs <= 2500 && remainingMs > 0;
-  const progress = Math.max(0, Math.min(1, remainingMs / Math.max(1, turnDurationMs)));
-  const radius = 14;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - progress);
-  const ringColor = isUrgent ? '#EF4444' : turn === 'CHAMPION' ? '#38BDF8' : '#FB923C';
 
   return (
     <header className="w-full max-w-6xl mx-auto flex flex-col gap-1.5">
@@ -103,32 +91,8 @@ export function HeaderHUD({
           </div>
         </div>
 
-        {/* Timer + Controls */}
+        {/* Controls (timer lives solely on the board progress bar) */}
         <div className="flex items-center gap-0.5 shrink-0">
-          <div className="relative flex items-center justify-center w-9 h-9">
-            <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-              <circle cx="18" cy="18" r={radius} fill="none" stroke="#1F2737" strokeWidth="3" />
-              <circle
-                cx="18"
-                cy="18"
-                r={radius}
-                fill="none"
-                stroke={ringColor}
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-              />
-            </svg>
-            <span
-              className={`absolute font-mono text-[10px] font-bold ${
-                isUrgent ? 'text-urgent animate-pulse-urgent' : 'text-slate-100'
-              }`}
-            >
-              {clampedSec.toFixed(phase === 'VOTING' && clampedSec < 10 ? 1 : 0)}
-            </span>
-          </div>
-
           <button
             type="button"
             onClick={onFlipBoard}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
-import type { CandidateMove, FlashArrow, MoveRecord, Phase, Team } from '../types';
+import type { CandidateMove, FlashArrow, MoveRecord, Phase, PromoPiece, Team } from '../types';
 import {
   BOARD_SVG_SIZE,
   arrowOpacity,
@@ -9,11 +9,7 @@ import {
   shortenArrow,
   squareToCenter,
 } from '../utils/boardCoords';
-
-interface PendingPromotion {
-  from: string;
-  to: string;
-}
+import { ChessPieceIcon } from './ChessPieceIcon';
 
 interface LiveBoardProps {
   fen: string;
@@ -24,6 +20,7 @@ interface LiveBoardProps {
   orientation: 'white' | 'black';
   candidates: CandidateMove[];
   myVote: string | null;
+  defaultPromotion: PromoPiece;
   lastMove: MoveRecord | null;
   flashArrow: FlashArrow | null;
   inCheck: boolean;
@@ -31,13 +28,6 @@ interface LiveBoardProps {
   turnDurationMs: number;
   onCastVote: (uci: string) => void;
 }
-
-const PROMO_PIECES = [
-  { code: 'q', label: 'Queen', glyph: 'Q' },
-  { code: 'r', label: 'Rook', glyph: 'R' },
-  { code: 'b', label: 'Bishop', glyph: 'B' },
-  { code: 'n', label: 'Knight', glyph: 'N' },
-] as const;
 
 export function LiveBoard({
   fen,
@@ -48,6 +38,7 @@ export function LiveBoard({
   orientation,
   candidates,
   myVote,
+  defaultPromotion,
   lastMove,
   flashArrow,
   inCheck,
@@ -56,7 +47,6 @@ export function LiveBoard({
   onCastVote,
 }: LiveBoardProps) {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
-  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
 
   const game = useMemo(() => {
     const instance = new Chess();
@@ -68,10 +58,9 @@ export function LiveBoard({
     return instance;
   }, [fen]);
 
-  // Clear local selection & promotion prompt whenever the turn rolls over.
+  // Clear local selection whenever the turn rolls over.
   useEffect(() => {
     setSelectedSquare(null);
-    setPendingPromotion(null);
   }, [ply, phase]);
 
   const flipped = orientation === 'black';
@@ -99,7 +88,7 @@ export function LiveBoard({
     return null;
   }, [game, inCheck]);
 
-  const attemptMove = (from: string, to: string, promotion?: string): boolean => {
+  const attemptMove = (from: string, to: string): boolean => {
     if (!canVoteNow || phase !== 'VOTING') return false;
     const matches = game
       .moves({ square: from as Square, verbose: true })
@@ -107,17 +96,10 @@ export function LiveBoard({
     if (matches.length === 0) return false;
 
     const isPromotion = matches.some((m) => m.promotion);
-    if (isPromotion && !promotion) {
-      // Auto-select Queen in the picker default while offering instant Q/R/B/N choice.
-      setPendingPromotion({ from, to });
-      setSelectedSquare(null);
-      return false;
-    }
-
-    const promoSuffix = isPromotion ? (promotion ?? 'q') : '';
+    // Automatically use the team's advance promotion poll winner (defaults to Queen).
+    const promoSuffix = isPromotion ? defaultPromotion : '';
     onCastVote(`${from}${to}${promoSuffix}`);
     setSelectedSquare(null);
-    setPendingPromotion(null);
     return true;
   };
 
@@ -276,10 +258,15 @@ export function LiveBoard({
     );
   };
 
+  const hasActivePromoMove = useMemo(() => {
+    if (!canVoteNow || phase !== 'VOTING') return false;
+    return game.moves({ verbose: true }).some((m) => Boolean(m.promotion));
+  }, [game, canVoteNow, phase]);
+
   return (
     <div className="relative w-full max-w-[600px] mx-auto">
-      {/* Top-edge countdown progress bar */}
-      <div className="h-1.5 w-full bg-borderline rounded-t-xl overflow-hidden">
+      {/* Single authoritative countdown bar */}
+      <div className="h-2 w-full bg-borderline rounded-t-xl overflow-hidden">
         <div
           className={`h-full transition-[width] duration-75 ease-linear ${barColor}`}
           style={{ width: `${progressPct}%` }}
@@ -349,48 +336,41 @@ export function LiveBoard({
               { isFlash: true },
             )}
         </svg>
-
-        {/* Compact Pawn Promotion Picker */}
-        {pendingPromotion && (
-          <div className="absolute inset-0 bg-obsidian/70 backdrop-blur-[2px] flex items-center justify-center z-20 p-4">
-            <div className="bg-surface border border-borderline rounded-2xl p-2.5 shadow-2xl flex items-center gap-2">
-              {PROMO_PIECES.map((piece) => (
-                <button
-                  key={piece.code}
-                  type="button"
-                  aria-label={`Promote to ${piece.label}`}
-                  onClick={() => attemptMove(pendingPromotion.from, pendingPromotion.to, piece.code)}
-                  className="w-12 h-12 rounded-xl border border-borderline bg-obsidian hover:border-champion text-lg font-mono font-bold text-slate-100 active:scale-95 transition"
-                >
-                  {piece.glyph}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Minimal status line */}
-      <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-xs min-h-[20px]">
+      {/* Minimal status line (no second numeric timer) */}
+      <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-xs min-h-[22px]">
         {phase === 'COOLDOWN' ? (
-          <span className="font-mono text-champion-crown">
-            Next game in {Math.max(0, Math.ceil(remainingMs / 1000))}s
-          </span>
+          <span className="font-mono text-champion-crown">Next game soon</span>
         ) : canVoteNow ? (
           <span className={turn === 'CHAMPION' ? 'text-champion font-medium' : 'text-world font-medium'}>
             Your move
           </span>
         ) : (
           <span className="text-slate-500 font-mono">
-            {turn === 'CHAMPION' ? 'White' : 'Black'} voting · {Math.max(0, remainingMs / 1000).toFixed(1)}s
+            {turn === 'CHAMPION' ? 'White' : 'Black'} voting
           </span>
         )}
 
-        {myVote && phase === 'VOTING' && (
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-surface border border-borderline text-slate-200 shrink-0">
-            {myVote}
-          </span>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {hasActivePromoMove && (
+            <span
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-surface border border-borderline text-[10px] font-mono text-slate-300"
+              title="Team promotion choice"
+            >
+              <ChessPieceIcon
+                piece={defaultPromotion}
+                color={turn === 'CHAMPION' ? 'w' : 'b'}
+                className="w-4 h-4"
+              />
+            </span>
+          )}
+          {myVote && phase === 'VOTING' && (
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-surface border border-borderline text-slate-200">
+              {myVote}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -213,7 +213,15 @@ Server replies with:
 { "type": "pong", "client_ts_ms": 1766490001000, "server_now_ms": 1766490001022 }
 ```
 
-### 3. `dev_sim_toggle` *(ignored unless `ALLOW_DEV_TOOLS=true`)*
+### 3. `cast_promo_vote` *(advance pawn promotion poll while waiting)*
+```json
+{ "type": "cast_promo_vote", "piece": "q" }
+```
+- Valid `piece` values: `"q" | "r" | "b" | "n"`.
+- Only honored while `phase == "VOTING"`, `can_vote == true`, the waiting team has at least one pawn on its 7th rank, and the voter belongs to that waiting team.
+- Winning choice locks into `default_promotion` on the next `move_executed` (ties favor `q > r > b > n`).
+
+### 4. `dev_sim_toggle` *(ignored unless `ALLOW_DEV_TOOLS=true`)*
 ```json
 { "type": "dev_sim_toggle", "enabled": true }
 ```

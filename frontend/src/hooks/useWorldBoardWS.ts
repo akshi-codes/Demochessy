@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ServerMessage, WorldBoardState } from '../types';
+import type { PromoPiece, ServerMessage, WorldBoardState } from '../types';
 import { soundEngine } from '../utils/sounds';
 
 const CLIENT_ID_KEY = 'worldboard_client_id';
@@ -83,6 +83,9 @@ const INITIAL_STATE: WorldBoardState = {
   lastMove: null,
   moveHistory: [],
   receipt: null,
+  promotionPoll: null,
+  defaultPromotion: 'q',
+  myPromoVote: null,
   devSimEnabled: false,
   you: null,
   myVote: null,
@@ -98,6 +101,7 @@ export interface UseWorldBoardWSResult {
   state: WorldBoardState;
   countryOverride: string | null;
   castVote: (uci: string) => void;
+  castPromoVote: (piece: PromoPiece) => void;
   toggleDevSim: (enabled: boolean) => void;
   switchCountryOverride: (countryCode: string | null) => void;
 }
@@ -165,6 +169,9 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           lastMove: msg.last_move,
           moveHistory: msg.move_history,
           receipt: msg.pending_receipt,
+          promotionPoll: msg.promotion_poll,
+          defaultPromotion: msg.default_promotion,
+          myPromoVote: msg.you.current_promo_vote,
           devSimEnabled: msg.dev_sim_enabled,
           you: msg.you,
           myVote: msg.you.current_vote,
@@ -188,6 +195,8 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             isDeadHeat: msg.is_dead_heat,
             candidates: msg.candidates,
             ticker: msg.ticker,
+            promotionPoll: msg.promotion_poll,
+            defaultPromotion: msg.default_promotion,
             devSimEnabled: msg.dev_sim_enabled,
           };
         });
@@ -262,6 +271,9 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             isDeadHeat: false,
             candidates: [],
             myVote: null,
+            promotionPoll: null,
+            defaultPromotion: msg.default_promotion,
+            myPromoVote: null,
             lastMove: record,
             moveHistory: [...prev.moveHistory, record],
             syncAgreed: nextAgreed,
@@ -304,6 +316,8 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           turnEndsAtMs: msg.turn_ends_at_ms,
           turnDurationMs: Math.max(1000, msg.turn_ends_at_ms - msg.server_now_ms),
           receipt: msg.receipt,
+          promotionPoll: null,
+          myPromoVote: null,
           series: msg.series,
           isDeadHeat: false,
           candidates: [],
@@ -347,6 +361,9 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             lastMove: null,
             moveHistory: [],
             receipt: null,
+            promotionPoll: null,
+            defaultPromotion: 'q',
+            myPromoVote: null,
             myVote: null,
             syncAgreed: 0,
             syncVotesCast: 0,
@@ -454,6 +471,24 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
     });
   }, []);
 
+  const castPromoVote = useCallback((piece: PromoPiece) => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: 'cast_promo_vote', piece }));
+    soundEngine.playVoteClick();
+    setState((prev) => {
+      if (
+        prev.phase !== 'VOTING' ||
+        !prev.promotionPoll ||
+        !prev.you?.can_vote ||
+        prev.you.team !== prev.promotionPoll.team
+      ) {
+        return prev;
+      }
+      return { ...prev, myPromoVote: piece };
+    });
+  }, []);
+
   const toggleDevSim = useCallback((enabled: boolean) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -478,6 +513,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
     state,
     countryOverride,
     castVote,
+    castPromoVote,
     toggleDevSim,
     switchCountryOverride,
   };

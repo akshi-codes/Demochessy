@@ -26,6 +26,8 @@ from app.models import (
     OnlineCounts,
     Phase,
     PreviousChampionInfo,
+    PromoPiece,
+    PromotionPoll,
     StateSyncMessage,
     Team,
     Termination,
@@ -87,6 +89,8 @@ class GameManager:
         self.eval_score: float = evaluate_tactical(self.board)
 
         self._votes: dict[str, _VoteRecord] = {}
+        self._promo_votes: dict[str, PromoPiece] = {}
+        self.default_promotion: PromoPiece = "q"
         self._vote_timestamps: dict[str, deque[int]] = {}
         self._ticker: deque[TickerEntry] = deque(maxlen=MAX_TICKER_ENTRIES)
         self.move_history: list[MoveRecord] = []
@@ -134,6 +138,64 @@ class GameManager:
 
     def active_team(self) -> Team:
         return "CHAMPION" if self.board.turn == chess.WHITE else "WORLD"
+
+    def waiting_team(self) -> Team:
+        return "WORLD" if self.board.turn == chess.WHITE else "CHAMPION"
+
+    def has_pawn_on_7th(self, team: Team) -> bool:
+        """True when team has at least one pawn one rank away from promotion."""
+        color = chess.WHITE if team == "CHAMPION" else chess.BLACK
+        target_rank = 6 if color == chess.WHITE else 1
+        return any(chess.square_rank(sq) == target_rank for sq in self.board.pieces(chess.PAWN, color))
+
+    def get_promotion_poll(self) -> PromotionPoll | None:
+        if self.phase != "VOTING":
+            return None
+        w_team = self.waiting_team()
+        if not self.has_pawn_on_7th(w_team):
+            return None
+        counts: dict[PromoPiece, int] = {"q": 0, "r": 0, "b": 0, "n": 0}
+        for piece in self._promo_votes.values():
+            counts[piece] += 1
+        order: tuple[PromoPiece, ...] = ("q", "r", "b", "n")
+        leading: PromoPiece = max(order, key=lambda p: (counts[p], -order.index(p)))
+        return PromotionPoll(
+            team=w_team,
+            options=counts,
+            leading=leading,
+            total_votes=sum(counts.values()),
+        )
+
+    def current_promo_vote_for(self, client_id: str) -> PromoPiece | None:
+        return self._promo_votes.get(client_id)
+
+    def cast_promo_vote(
+        self,
+        client_id: str,
+        country: str,
+        piece: PromoPiece,
+        can_vote: bool = True,
+        now_ms: int | None = None,
+    ) -> bool:
+        """Allow waiting team to vote in advance for their next pawn promotion piece."""
+        if self.phase != "VOTING" or not can_vote:
+            return False
+        w_team = self.waiting_team()
+        if not self.has_pawn_on_7th(w_team):
+            return False
+        normalized_country = normalize_country_code(country)
+        if team_for_country(normalized_country, self.champion_code) != w_team:
+            return False
+        if piece not in ("q", "r", "b", "n"):
+            return False
+        if self._promo_votes.get(client_id) == piece:
+            return False
+        ts = self._now_ms() if now_ms is None else now_ms
+        if self._is_rate_limited(client_id, ts):
+            return False
+        self._promo_votes[client_id] = piece
+        self.votes_dirty = True
+        return True
 
     def current_vote_for(self, client_id: str) -> str | None:
         rec = self._votes.get(client_id)
@@ -418,6 +480,10 @@ class GameManager:
                     if rec.country != UNKNOWN_COUNTRY:
                         self._world_winning_votes[rec.country] += 1
 
+        # Capture the waiting team's advance promotion poll BEFORE pushing the move flips the turn.
+        poll_before_flip = self.get_promotion_poll()
+        next_default_promo: PromoPiece = poll_before_flip.leading if poll_before_flip is not None else "q"
+
         eval_before = self.eval_score
         move_san = self.board.san(chosen_move)
         self.board.push(chosen_move)
@@ -459,8 +525,10 @@ class GameManager:
         self.move_history.append(record)
         self.last_move = record
 
-        # Clear turn votes before next turn or cooldown.
+        # Clear turn votes & promo poll before next turn or cooldown.
         self._votes.clear()
+        self._promo_votes.clear()
+        self.default_promotion = next_default_promo
         self._vote_timestamps.clear()
         self.votes_dirty = False
 
@@ -484,6 +552,7 @@ class GameManager:
             is_blunder=is_blunder,
             in_check=in_check,
             next_turn=next_turn,
+            default_promotion=self.default_promotion,
             server_now_ms=ts,
             turn_ends_at_ms=self.turn_ends_at_ms,
         )
@@ -507,6 +576,8 @@ class GameManager:
         self.eval_score = evaluate_tactical(self.board)
 
         self._votes.clear()
+        self._promo_votes.clear()
+        self.default_promotion = "q"
         self._vote_timestamps.clear()
         self._ticker.clear()
         self.move_history.clear()
@@ -552,6 +623,8 @@ class GameManager:
             is_dead_heat=self.is_dead_heat(now_ms=ts, candidates=candidates),
             candidates=candidates,
             ticker=list(self._ticker),
+            promotion_poll=self.get_promotion_poll(),
+            default_promotion=self.default_promotion,
             dev_sim_enabled=self.dev_sim_enabled,
         )
 
@@ -584,6 +657,8 @@ class GameManager:
             last_move=self.last_move,
             move_history=list(self.move_history),
             pending_receipt=self.pending_receipt if self.phase == "COOLDOWN" else None,
+            promotion_poll=self.get_promotion_poll(),
+            default_promotion=self.default_promotion,
             dev_sim_enabled=self.dev_sim_enabled,
             you=ClientInfo(
                 client_id=client_id,
@@ -592,5 +667,6 @@ class GameManager:
                 team=team_for_country(normalized_country, self.champion_code),
                 can_vote=can_vote,
                 current_vote=self.current_vote_for(client_id),
+                current_promo_vote=self.current_promo_vote_for(client_id),
             ),
         )

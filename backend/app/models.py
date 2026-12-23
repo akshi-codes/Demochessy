@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 Team = Literal["CHAMPION", "WORLD"]
 Phase = Literal["VOTING", "COOLDOWN"]
 Winner = Literal["CHAMPION", "WORLD", "DRAW"]
+PromoPiece = Literal["q", "r", "b", "n"]
 Termination = Literal[
     "CHECKMATE",
     "STALEMATE",
@@ -99,6 +100,15 @@ class MatchReceipt(BaseModel):
     biggest_blunder: BlunderInfo | None = None
 
 
+class PromotionPoll(BaseModel):
+    team: Team
+    options: dict[PromoPiece, int] = Field(
+        default_factory=lambda: {"q": 0, "r": 0, "b": 0, "n": 0}
+    )
+    leading: PromoPiece = "q"
+    total_votes: int = 0
+
+
 class ClientInfo(BaseModel):
     client_id: str
     country: str
@@ -106,6 +116,7 @@ class ClientInfo(BaseModel):
     team: Team
     can_vote: bool
     current_vote: str | None = None
+    current_promo_vote: PromoPiece | None = None
 
 
 class OnlineCounts(BaseModel):
@@ -132,6 +143,8 @@ class StateSyncMessage(BaseModel):
     last_move: MoveRecord | None = None
     move_history: list[MoveRecord] = Field(default_factory=list)
     pending_receipt: MatchReceipt | None = None
+    promotion_poll: PromotionPoll | None = None
+    default_promotion: PromoPiece = "q"
     dev_sim_enabled: bool = False
     you: ClientInfo
 
@@ -146,6 +159,8 @@ class VoteTickMessage(BaseModel):
     is_dead_heat: bool
     candidates: list[CandidateMove] = Field(default_factory=list)
     ticker: list[TickerEntry] = Field(default_factory=list)
+    promotion_poll: PromotionPoll | None = None
+    default_promotion: PromoPiece = "q"
     dev_sim_enabled: bool = False
 
 
@@ -166,6 +181,7 @@ class MoveExecutedMessage(BaseModel):
     is_blunder: bool
     in_check: bool
     next_turn: Team
+    default_promotion: PromoPiece = "q"
     server_now_ms: int
     turn_ends_at_ms: int
 
@@ -201,6 +217,11 @@ class CastVoteMessage(BaseModel):
     type: Literal["cast_vote"] = "cast_vote"
     ply: int
     uci: str
+
+
+class CastPromoVoteMessage(BaseModel):
+    type: Literal["cast_promo_vote"] = "cast_promo_vote"
+    piece: PromoPiece
 
 
 class PingMessage(BaseModel):

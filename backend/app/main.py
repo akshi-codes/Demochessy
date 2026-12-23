@@ -20,6 +20,7 @@ from app.config import Settings, load_settings
 from app.game_manager import GameManager
 from app.geo import resolve_country
 from app.models import (
+    CastPromoVoteMessage,
     CastVoteMessage,
     DevSimToggleMessage,
     PingMessage,
@@ -242,6 +243,18 @@ def create_app(
                         country=conn.country,
                         ply=msg.ply,
                         uci=msg.uci,
+                        can_vote=conn.can_vote,
+                        now_ms=_now_ms(),
+                    )
+                elif msg_type == "cast_promo_vote":
+                    try:
+                        msg = CastPromoVoteMessage.model_validate(data)
+                    except ValidationError:
+                        continue
+                    gm.cast_promo_vote(
+                        client_id=conn.client_id,
+                        country=conn.country,
+                        piece=msg.piece,
                         can_vote=conn.can_vote,
                         now_ms=_now_ms(),
                     )

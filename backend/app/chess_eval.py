@@ -111,7 +111,7 @@ _PST_BY_TYPE: Final[dict[chess.PieceType, tuple[int, ...]]] = {
     chess.QUEEN: _PST_QUEEN,
 }
 
-# Center Manhattan distance (0 in center d4/e4/d5/e5, 6 in corners) for endgame mop-up.
+
 def _center_distance(sq: chess.Square) -> int:
     f = chess.square_file(sq)
     r = chess.square_rank(sq)
@@ -244,7 +244,6 @@ def _move_order_score(
         score += 80_000 + _PIECE_VALUES.get(move.promotion, 0)
     if board.gives_check(move):
         score += 2_000
-    # Slight central nudge for quiet move ordering.
     file_idx = chess.square_file(move.to_square)
     rank_idx = chess.square_rank(move.to_square)
     if 2 <= file_idx <= 5 and 2 <= rank_idx <= 5:
@@ -252,29 +251,62 @@ def _move_order_score(
     return score
 
 
-def _quiesce_cp(board: chess.Board, alpha: int, beta: int, depth: int) -> int:
-    stand_pat = _evaluate_cp_white(board)
-    if board.turn == chess.BLACK:
-        stand_pat = -stand_pat
-    if depth == 0 or board.is_game_over():
-        return stand_pat
-    if stand_pat >= beta:
-        return beta
-    if stand_pat > alpha:
-        alpha = stand_pat
+def _quiesce_cp(board: chess.Board, alpha: int, beta: int, depth: int, ply: int = 0) -> int:
+    if board.is_checkmate():
+        return -_MATE_CP + ply
+    if (
+        board.is_stalemate()
+        or board.is_insufficient_material()
+        or board.is_seventyfive_moves()
+        or board.is_fivefold_repetition()
+    ):
+        return 0
 
-    tactical_moves = [
-        m
-        for m in board.legal_moves
-        if board.is_capture(m) or m.promotion is not None or board.gives_check(m)
-    ]
-    tactical_moves.sort(key=lambda m: _move_order_score(board, m), reverse=True)
-    for move in tactical_moves[:10]:
+    in_check = board.is_check()
+    # Never stand pat while in check — the side to move MUST play a legal evasion.
+    if not in_check:
+        stand_pat = _evaluate_cp_white(board)
+        if board.turn == chess.BLACK:
+            stand_pat = -stand_pat
+        if depth == 0:
+            return stand_pat
+        if stand_pat >= beta:
+            return beta
+        if stand_pat > alpha:
+            alpha = stand_pat
+        moves = [
+            m
+            for m in board.legal_moves
+            if board.is_capture(m) or m.promotion is not None
+        ]
+        moves.sort(key=lambda m: _move_order_score(board, m), reverse=True)
+        moves = moves[:12]
+    else:
+        if depth == 0:
+            # One extra check-evasion lookahead so hanging check sacs never look safe.
+            moves = sorted(board.legal_moves, key=lambda m: _move_order_score(board, m), reverse=True)
+            best = -_INF_CP
+            for move in moves:
+                board.push(move)
+                score = -_quiesce_cp(board, -beta, -alpha, 0, ply + 1) if board.is_checkmate() else -(
+                    _evaluate_cp_white(board) if board.turn == chess.WHITE else -_evaluate_cp_white(board)
+                )
+                board.pop()
+                if score > best:
+                    best = score
+                if score >= beta:
+                    return beta
+                if score > alpha:
+                    alpha = score
+            return best if best != -_INF_CP else -_MATE_CP + ply
+        moves = sorted(board.legal_moves, key=lambda m: _move_order_score(board, m), reverse=True)
+
+    for move in moves:
         board.push(move)
         if board.is_checkmate():
             board.pop()
-            return _MATE_CP
-        score = -_quiesce_cp(board, -beta, -alpha, depth - 1)
+            return _MATE_CP - (ply + 1)
+        score = -_quiesce_cp(board, -beta, -alpha, depth - 1, ply + 1)
         board.pop()
         if score >= beta:
             return beta
@@ -284,7 +316,7 @@ def _quiesce_cp(board: chess.Board, alpha: int, beta: int, depth: int) -> int:
 
 
 def evaluate_tactical(board: chess.Board) -> float:
-    """Static eval + shallow tactical/mate quiescence (depth 2) so hanging pieces register immediately."""
+    """Static eval + mate-in-1 scan + check-aware quiescence so blunders register immediately."""
     if board.is_checkmate():
         return -MATE_SCORE if board.turn == chess.WHITE else MATE_SCORE
     if (
@@ -295,7 +327,16 @@ def evaluate_tactical(board: chess.Board) -> float:
     ):
         return 0.0
 
-    cp_side = _quiesce_cp(board, -_MATE_CP - 100, _MATE_CP + 100, depth=2)
+    # Fast check for any immediate mate-in-1 (including non-capture mates like Fool's Mate Qh4#).
+    for move in board.legal_moves:
+        if board.gives_check(move):
+            board.push(move)
+            is_mate = board.is_checkmate()
+            board.pop()
+            if is_mate:
+                return MATE_SCORE if board.turn == chess.WHITE else -MATE_SCORE
+
+    cp_side = _quiesce_cp(board, -_INF_CP, _INF_CP, depth=2, ply=0)
     cp_white = cp_side if board.turn == chess.WHITE else -cp_side
     if cp_white >= _MATE_CP - 1000:
         return MATE_SCORE
@@ -325,13 +366,14 @@ def _negamax(
     alpha: int,
     beta: int,
     ctx: _SearchContext,
-) -> int:
+) -> tuple[int, bool]:
+    """Return (score_cp, saw_path_repetition). Never cache repetition-dependent scores in TT."""
     ctx.check_time()
     if ctx.aborted:
-        return 0
+        return 0, False
 
     if board.is_checkmate():
-        return -_MATE_CP + ply
+        return -_MATE_CP + ply, False
     if (
         board.is_stalemate()
         or board.is_insufficient_material()
@@ -339,13 +381,13 @@ def _negamax(
         or board.is_fivefold_repetition()
         or board.is_fifty_moves()
     ):
-        return 0
-    # Treat a repeated position as a draw inside search so winning sides never shuffle into 3-fold.
+        return 0, False
     if ply > 0 and board.is_repetition(2):
-        return 0
+        # Signal caller not to pollute TT with a path-dependent draw score.
+        return 0, True
 
     if depth <= 0:
-        return _quiesce_cp(board, alpha, beta, depth=2)
+        return _quiesce_cp(board, alpha, beta, depth=2, ply=ply), False
 
     orig_alpha = alpha
     zkey = chess.polyglot.zobrist_hash(board)
@@ -353,29 +395,37 @@ def _negamax(
     entry = ctx.tt.get(zkey)
     if entry is not None:
         e_depth, e_flag, e_score, tt_move = entry
-        if e_depth >= depth:
+        if e_depth >= depth and abs(e_score) < _MATE_CP - 1000:
             if e_flag == _TT_EXACT:
-                return e_score
+                return e_score, False
             if e_flag == _TT_LOWER and e_score > alpha:
                 alpha = e_score
             elif e_flag == _TT_UPPER and e_score < beta:
                 beta = e_score
             if alpha >= beta:
-                return e_score
+                return e_score, False
 
-    moves = sorted(board.legal_moves, key=lambda m: _move_order_score(board, m, tt_move), reverse=True)
+    moves = sorted(
+        board.legal_moves,
+        key=lambda m: _move_order_score(board, m, tt_move),
+        reverse=True,
+    )
     if not moves:
-        return 0
+        return 0, False
 
     best = -_INF_CP
     best_move: chess.Move | None = moves[0]
+    saw_rep = False
 
     for move in moves:
         board.push(move)
-        score = -_negamax(board, depth - 1, ply + 1, -beta, -alpha, ctx)
+        child_score, child_rep = _negamax(board, depth - 1, ply + 1, -beta, -alpha, ctx)
         board.pop()
         if ctx.aborted:
-            return 0
+            return 0, False
+        score = -child_score
+        if child_rep:
+            saw_rep = True
         if score > best:
             best = score
             best_move = move
@@ -384,30 +434,33 @@ def _negamax(
         if alpha >= beta:
             break
 
-    if best <= orig_alpha:
-        flag = _TT_UPPER
-    elif best >= beta:
-        flag = _TT_LOWER
-    else:
-        flag = _TT_EXACT
-    ctx.tt[zkey] = (depth, flag, best, best_move)
-    return best
+    # Only store clean, non-repetition, non-mate bounds in TT.
+    if not saw_rep and abs(best) < _MATE_CP - 1000:
+        if best <= orig_alpha:
+            flag = _TT_UPPER
+        elif best >= beta:
+            flag = _TT_LOWER
+        else:
+            flag = _TT_EXACT
+        ctx.tt[zkey] = (depth, flag, best, best_move)
+
+    return best, saw_rep
 
 
 def pick_fallback_move(
     board: chess.Board,
     rng: random.Random | None = None,
-    time_budget_s: float = 0.45,
-    max_depth: int = 4,
+    time_budget_s: float = 0.75,
+    max_depth: int = 5,
 ) -> chess.Move:
-    """Iterative-deepening alpha-beta fallback bot (~1500 Elo feel) with anti-repetition."""
+    """Iterative-deepening alpha-beta fallback bot with check-aware quiescence and anti-repetition."""
     legal_moves = list(board.legal_moves)
     if not legal_moves:
         raise ValueError("Cannot pick a fallback move from a terminal position.")
     if len(legal_moves) == 1:
         return legal_moves[0]
 
-    # Immediate mate-in-1 check first.
+    # Always play immediate mate-in-1 instantly.
     for move in legal_moves:
         board.push(move)
         is_mate = board.is_checkmate()
@@ -436,13 +489,14 @@ def pick_fallback_move(
         for move in ordered:
             board.push(move)
             repeats = board.is_repetition(2) or board.is_repetition(3)
-            score = -_negamax(board, depth - 1, 1, -beta, -alpha, ctx)
+            child_score, _ = _negamax(board, depth - 1, 1, -beta, -alpha, ctx)
             board.pop()
             if ctx.aborted:
                 break
+            score = -child_score
             # Strongly discourage repeating positions when winning.
             if repeats and (side_static >= 120 or score >= 120):
-                score = min(score, 0) - 180
+                score = min(score, 0) - 220
             scored.append((score, move))
             if score > alpha:
                 alpha = score
@@ -454,16 +508,19 @@ def pick_fallback_move(
         best_scored = scored
         best_pv_move = scored[0][1]
 
-        # Forced mate found — stop deepening early.
-        if best_scored[0][0] >= _MATE_CP - 100:
+        # Forced mate found — play the fastest mate immediately.
+        if best_scored[0][0] >= _MATE_CP - 500:
             break
 
     if not best_scored:
         return legal_moves[0]
 
-    # Pick tightly among moves within 15cp of best so it plays strongly without feeling robotic.
+    # When a forced mate is on the board, always pick the exact fastest mate.
     top_score = best_scored[0][0]
-    pool = [move for score, move in best_scored[:3] if top_score - score <= 15]
+    if top_score >= _MATE_CP - 1000:
+        return best_scored[0][1]
+
+    pool = [move for score, move in best_scored[:3] if top_score - score <= 12]
     if not pool:
         return best_scored[0][1]
     return chooser.choice(pool)
