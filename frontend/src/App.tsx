@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crown, Globe, Trophy } from 'lucide-react';
-import { CountryFlag } from './components/CountryFlag';
+import { Globe } from 'lucide-react';
 import { DevChaosToolbar } from './components/DevChaosToolbar';
 import { EvalBar } from './components/EvalBar';
 import { HeaderHUD } from './components/HeaderHUD';
 import { LiveBoard } from './components/LiveBoard';
+import { MatchReceiptModal } from './components/MatchReceiptModal';
 import { VoteLeaderboard } from './components/VoteLeaderboard';
 import { useWorldBoardWS } from './hooks/useWorldBoardWS';
-import { formatTermination } from './utils/evalFormat';
 import { soundEngine } from './utils/sounds';
 
 export default function App() {
@@ -125,37 +124,6 @@ export default function App() {
             onCastVote={castVote}
           />
 
-          {/* Compact Cooldown Result Card (upgraded to full viral PNG receipt in Phase 4) */}
-          {state.phase === 'COOLDOWN' && state.receipt && (
-            <section className="bg-surface border border-champion-crown/60 rounded-xl p-4 flex flex-col gap-2 shadow-xl">
-              <div className="flex items-center justify-between gap-2 text-xs font-mono text-champion-crown">
-                <span className="inline-flex items-center gap-1.5">
-                  <Trophy className="w-4 h-4" />
-                  MATCH #{state.receipt.game_id}
-                </span>
-                <span>Next in {Math.max(0, Math.ceil(remainingMs / 1000))}s</span>
-              </div>
-              <div className="text-base font-bold text-slate-100">
-                {state.receipt.winner === 'DRAW'
-                  ? `Draw — ${formatTermination(state.receipt.termination)}`
-                  : state.receipt.next_champion.crowned
-                    ? `${state.receipt.next_champion.name} dethroned ${state.receipt.previous_champion.name}`
-                    : `${state.receipt.next_champion.name} defends the crown`}
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-300">
-                <Crown className="w-3.5 h-3.5 text-champion-crown shrink-0" />
-                <span>Champion:</span>
-                <CountryFlag code={state.receipt.next_champion.code} className="w-4 h-3 rounded-[2px]" />
-                <span className="font-semibold">{state.receipt.next_champion.name}</span>
-                {state.receipt.mvp_country && (
-                  <span className="ml-auto font-mono text-slate-400">
-                    MVP {state.receipt.mvp_country.share_pct}%
-                  </span>
-                )}
-              </div>
-            </section>
-          )}
-
           {/* Recent Move History Strip */}
           {state.moveHistory.length > 0 && (
             <section className="bg-surface border border-borderline rounded-xl p-3 flex flex-col gap-2">
@@ -196,6 +164,16 @@ export default function App() {
         onSelectCountry={switchCountryOverride}
         onToggleSim={toggleDevSim}
       />
+
+      {state.phase === 'COOLDOWN' && state.receipt && (
+        <MatchReceiptModal
+          receipt={state.receipt}
+          remainingMs={remainingMs}
+          cooldownDurationMs={state.turnDurationMs}
+          syncRate={state.syncRate}
+          syncVotesCast={state.syncVotesCast}
+        />
+      )}
     </div>
   );
 }
