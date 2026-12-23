@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      TURN_SECONDS: ${TURN_SECONDS:-10}
+      COOLDOWN_SECONDS: ${COOLDOWN_SECONDS:-15}
+      MAX_PLIES: ${MAX_PLIES:-240}
+      INITIAL_CHAMPION_COUNTRY: ${INITIAL_CHAMPION_COUNTRY:-IN}
+      TICK_INTERVAL_MS: ${TICK_INTERVAL_MS:-250}
+      ALLOW_COUNTRY_OVERRIDE: ${ALLOW_COUNTRY_OVERRIDE:-false}
+      ALLOW_DEV_TOOLS: ${ALLOW_DEV_TOOLS:-false}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      MAX_CLIENTS_PER_IP: ${MAX_CLIENTS_PER_IP:-8}
+      DATA_DIR: /app/data
+    volumes:
+      - worldboard_data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_WS_URL: ${VITE_WS_URL:-}
+        VITE_ALLOW_DEV_TOOLS: ${VITE_ALLOW_DEV_TOOLS:-false}
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  worldboard_data:

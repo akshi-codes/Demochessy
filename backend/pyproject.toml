@@ -1,0 +1,11 @@
+[project]
+name = "worldboard-backend"
+version = "0.1.0"
+description = "Authoritative WebSocket server and game engine for WorldBoard (King of the Hill Democracy Chess)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+addopts = "-q"
