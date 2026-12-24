@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { toBlob } from 'html-to-image';
-import { Check, Copy, Download, Eye, Share2, Skull, Sparkles, Trophy, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, Share2, Sparkles, Trophy, X } from 'lucide-react';
 import type { MatchReceipt } from '../types';
 import { formatTermination } from '../utils/evalFormat';
 import { CountryFlag } from './CountryFlag';
@@ -97,11 +97,6 @@ export function MatchReceiptModal({
     ];
     if (receipt.mvp_country) {
       lines.push(`MVP: ${receipt.mvp_country.name} (${receipt.mvp_country.share_pct}%)`);
-    }
-    if (receipt.biggest_blunder) {
-      lines.push(
-        `Blunder: M${receipt.biggest_blunder.move_number} ${receipt.biggest_blunder.san} (${receipt.biggest_blunder.votes}v)`,
-      );
     }
     if (syncVotesCast > 0) {
       lines.push(`Sync: ${syncRate}% (${syncVotesCast} votes)`);
@@ -313,22 +308,10 @@ export function MatchReceiptModal({
               </div>
 
               <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono text-slate-400 inline-flex items-center gap-1">
-                  <Skull className="w-3 h-3 text-urgent" />
-                  Blunder
+                <span className="text-[10px] font-mono text-slate-400">Moves</span>
+                <span className="font-mono text-xs font-bold text-slate-100">
+                  {receipt.total_moves}
                 </span>
-                {receipt.biggest_blunder ? (
-                  <div className="flex items-center justify-between gap-1 min-w-0">
-                    <span className="font-mono text-xs font-bold text-red-200 truncate">
-                      M{receipt.biggest_blunder.move_number} {receipt.biggest_blunder.san}
-                    </span>
-                    <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                      {receipt.biggest_blunder.votes}v
-                    </span>
-                  </div>
-                ) : (
-                  <span className="font-mono text-xs text-emerald-400">None</span>
-                )}
               </div>
 
               <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">

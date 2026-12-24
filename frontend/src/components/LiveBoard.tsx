@@ -6,8 +6,7 @@ import {
   BOARD_SVG_SIZE,
   arrowOpacity,
   arrowStrokeWidth,
-  shortenArrow,
-  squareToCenter,
+  buildArrowGeometry,
 } from '../utils/boardCoords';
 import { ChessPieceIcon } from './ChessPieceIcon';
 
@@ -215,19 +214,25 @@ export function LiveBoard({
     const toSq = uci.slice(2, 4);
     if (fromSq.length !== 2 || toSq.length !== 2) return null;
 
-    const fromCenter = squareToCenter(fromSq, flipped);
-    const toCenter = squareToCenter(toSq, flipped);
     const headLen = Math.max(22, strokeWidth * 1.9);
     const headWidth = Math.max(20, strokeWidth * 1.75);
-    const { start, end, angleRad } = shortenArrow(fromCenter, toCenter, 18, headLen * 0.72);
-    const tipX = toCenter.x - Math.cos(angleRad) * 8;
-    const tipY = toCenter.y - Math.sin(angleRad) * 8;
+    const { fromCenter, start, elbow, end, tip, angleRad } = buildArrowGeometry(
+      fromSq,
+      toSq,
+      flipped,
+      18,
+      headLen * 0.72,
+    );
     const perpX = -Math.sin(angleRad);
     const perpY = Math.cos(angleRad);
     const baseLeftX = end.x + perpX * (headWidth / 2);
     const baseLeftY = end.y + perpY * (headWidth / 2);
     const baseRightX = end.x - perpX * (headWidth / 2);
     const baseRightY = end.y - perpY * (headWidth / 2);
+
+    const pathD = elbow
+      ? `M ${start.x} ${start.y} L ${elbow.x} ${elbow.y} L ${end.x} ${end.y}`
+      : `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
 
     return (
       <g
@@ -236,43 +241,43 @@ export function LiveBoard({
         filter={opts?.isLeader || opts?.isFlash ? 'url(#wb-arrow-glow)' : undefined}
       >
         {/* High-contrast outline so both white and black arrows pop on every square */}
-        <line
-          x1={start.x}
-          y1={start.y}
-          x2={end.x}
-          y2={end.y}
+        <path
+          d={pathD}
+          fill="none"
           stroke={outline}
           strokeWidth={strokeWidth + 4}
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
         <polygon
-          points={`${tipX},${tipY} ${baseLeftX},${baseLeftY} ${baseRightX},${baseRightY}`}
+          points={`${tip.x},${tip.y} ${baseLeftX},${baseLeftY} ${baseRightX},${baseRightY}`}
           fill={outline}
           stroke={outline}
           strokeWidth={4}
           strokeLinejoin="round"
         />
-        <line
-          x1={start.x}
-          y1={start.y}
-          x2={end.x}
-          y2={end.y}
+        <path
+          d={pathD}
+          fill="none"
           stroke={color}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <polygon points={`${tipX},${tipY} ${baseLeftX},${baseLeftY} ${baseRightX},${baseRightY}`} fill={color} />
+        <polygon
+          points={`${tip.x},${tip.y} ${baseLeftX},${baseLeftY} ${baseRightX},${baseRightY}`}
+          fill={color}
+        />
         {opts?.isMine && (
           <>
-            <line
-              x1={start.x}
-              y1={start.y}
-              x2={end.x}
-              y2={end.y}
+            <path
+              d={pathD}
+              fill="none"
               stroke={activeMineDashHex}
               strokeWidth={3.5}
               strokeDasharray="10 10"
               strokeLinecap="round"
+              strokeLinejoin="round"
               opacity={0.95}
             />
             <circle cx={fromCenter.x} cy={fromCenter.y} r={14} fill="none" stroke={color} strokeWidth={4} />
@@ -354,8 +359,8 @@ export function LiveBoard({
           {flashArrow &&
             renderArrow(
               flashArrow.uci,
-              flashArrow.isBlunder ? '#EF4444' : '#34D399',
-              '#0B0E14',
+              flashArrow.team === 'CHAMPION' ? '#F8FAFC' : '#111827',
+              flashArrow.team === 'CHAMPION' ? '#0B0E14' : '#E2E8F0',
               18,
               0.92,
               `flash-${flashArrow.ts}`,

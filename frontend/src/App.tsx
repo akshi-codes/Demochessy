@@ -85,7 +85,6 @@ export default function App() {
             <EvalBar
               evalScore={state.evalScore}
               orientation={orientation}
-              blunderAlert={state.blunderAlert}
             />
           </div>
 

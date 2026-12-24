@@ -32,17 +32,12 @@ export function MoveStrip({ moves }: MoveStripProps) {
             {moves.map((mv) => (
               <span
                 key={mv.ply}
-                className={`shrink-0 font-mono text-[11px] px-1.5 py-0.5 rounded border ${
-                  mv.is_blunder
-                    ? 'border-urgent/60 bg-urgent/15 text-red-200'
-                    : mv.team === 'CHAMPION'
-                      ? 'border-borderline bg-obsidian text-champion'
-                      : 'border-borderline bg-obsidian text-world'
+                className={`shrink-0 font-mono text-[11px] px-1.5 py-0.5 rounded border border-borderline bg-obsidian ${
+                  mv.team === 'CHAMPION' ? 'text-champion' : 'text-world'
                 }`}
               >
                 {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
                 {mv.san}
-                {mv.is_blunder ? '??' : ''}
               </span>
             ))}
           </div>
@@ -67,17 +62,12 @@ export function MoveStrip({ moves }: MoveStripProps) {
           {moves.map((mv) => (
             <span
               key={mv.ply}
-              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${
-                mv.is_blunder
-                  ? 'border-urgent/60 bg-urgent/15 text-red-200'
-                  : mv.team === 'CHAMPION'
-                    ? 'border-borderline bg-obsidian text-champion'
-                    : 'border-borderline bg-obsidian text-world'
+              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border border-borderline bg-obsidian ${
+                mv.team === 'CHAMPION' ? 'text-champion' : 'text-world'
               }`}
             >
               {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
               {mv.san}
-              {mv.is_blunder ? '??' : ''}
             </span>
           ))}
         </div>

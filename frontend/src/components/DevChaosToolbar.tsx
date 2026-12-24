@@ -58,7 +58,7 @@ export function DevChaosToolbar({
           <div className="px-3 pb-3 pt-1 border-t border-borderline flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-slate-400">
-                Simulate multi-country crowd votes &amp; blunders every turn:
+                Simulate multi-country crowd votes every turn:
               </span>
               <button
                 type="button"

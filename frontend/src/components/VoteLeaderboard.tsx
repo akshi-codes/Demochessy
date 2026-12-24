@@ -61,7 +61,6 @@ export function VoteLeaderboard({
             <span className="text-slate-500">Last:</span>
             <span className="font-mono font-bold text-slate-100">
               {lastMove.san}
-              {lastMove.is_blunder ? '??' : ''}
             </span>
             {lastMove.was_bot_fallback ? (
               <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-obsidian border border-borderline text-[9px] font-mono text-slate-300">

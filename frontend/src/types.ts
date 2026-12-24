@@ -211,20 +211,9 @@ export type ServerMessage =
   | MatchStartedMessage
   | PongMessage;
 
-export interface BlunderAlert {
-  id: number;
-  moveSan: string;
-  team: Team;
-  evalScore: number;
-  evalDelta: number;
-  votes: number;
-  topCountries: string[];
-}
-
 export interface FlashArrow {
   uci: string;
   team: Team;
-  isBlunder: boolean;
   ts: number;
 }
 
@@ -259,7 +248,6 @@ export interface WorldBoardState {
   syncAgreed: number;
   syncVotesCast: number;
   syncRate: number;
-  blunderAlert: BlunderAlert | null;
   flashArrow: FlashArrow | null;
   inCheck: boolean;
 }

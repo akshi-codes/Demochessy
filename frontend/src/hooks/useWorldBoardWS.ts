@@ -226,7 +226,6 @@ const INITIAL_STATE: WorldBoardState = {
   syncAgreed: 0,
   syncVotesCast: 0,
   syncRate: 0,
-  blunderAlert: null,
   flashArrow: null,
   inCheck: false,
 };
@@ -250,7 +249,6 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
   const wsRef = useRef<WebSocket | null>(null);
   const votesByPlyRef = useRef<Map<number, string>>(new Map());
   const reconnectTimerRef = useRef<number | null>(null);
-  const blunderTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
   const intentionalCloseRef = useRef<boolean>(false);
@@ -343,9 +341,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         const myPriorVote = votesByPlyRef.current.get(votedPly) ?? null;
         latestPlyRef.current = msg.ply;
 
-        if (msg.is_blunder) {
-          soundEngine.playBlunder();
-        } else if (msg.in_check) {
+        if (msg.in_check) {
           soundEngine.playCheck();
         } else if (msg.move_san.includes('x')) {
           soundEngine.playCapture();
@@ -359,15 +355,6 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         flashTimerRef.current = window.setTimeout(() => {
           setState((prev) => ({ ...prev, flashArrow: null }));
         }, 850);
-
-        if (msg.is_blunder) {
-          if (blunderTimerRef.current !== null) {
-            window.clearTimeout(blunderTimerRef.current);
-          }
-          blunderTimerRef.current = window.setTimeout(() => {
-            setState((prev) => ({ ...prev, blunderAlert: null }));
-          }, 4200);
-        }
 
         setState((prev) => {
           const nextVotesCast = myPriorVote !== null ? prev.syncVotesCast + 1 : prev.syncVotesCast;
@@ -417,20 +404,8 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             flashArrow: {
               uci: msg.move_uci,
               team: msg.by_team,
-              isBlunder: msg.is_blunder,
               ts: clientNow,
             },
-            blunderAlert: msg.is_blunder
-              ? {
-                  id: clientNow,
-                  moveSan: `${msg.move_san}??`,
-                  team: msg.by_team,
-                  evalScore: msg.eval_score,
-                  evalDelta: msg.eval_delta,
-                  votes: msg.vote_count,
-                  topCountries: msg.top_countries,
-                }
-              : prev.blunderAlert,
           };
         });
         break;
@@ -502,7 +477,6 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             syncAgreed: 0,
             syncVotesCast: 0,
             syncRate: 0,
-            blunderAlert: null,
             flashArrow: null,
             inCheck: false,
             you: reassignedYou,
@@ -605,7 +579,6 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
       intentionalCloseRef.current = true;
       document.removeEventListener('visibilitychange', handleVisibility);
       clearTimers();
-      if (blunderTimerRef.current !== null) window.clearTimeout(blunderTimerRef.current);
       if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
       const ws = wsRef.current;
       wsRef.current = null;

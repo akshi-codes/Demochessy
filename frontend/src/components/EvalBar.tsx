@@ -1,14 +1,11 @@
-import type { BlunderAlert } from '../types';
-import { evalToWhitePct, formatBlunderDelta, formatEvalScore } from '../utils/evalFormat';
-import { CountryFlag } from './CountryFlag';
+import { evalToWhitePct, formatEvalScore } from '../utils/evalFormat';
 
 interface EvalBarProps {
   evalScore: number;
   orientation: 'white' | 'black';
-  blunderAlert: BlunderAlert | null;
 }
 
-export function EvalBar({ evalScore, orientation, blunderAlert }: EvalBarProps) {
+export function EvalBar({ evalScore, orientation }: EvalBarProps) {
   const whitePct = evalToWhitePct(evalScore);
   const label = formatEvalScore(evalScore);
   const championLeading = evalScore >= 0;
@@ -48,31 +45,6 @@ export function EvalBar({ evalScore, orientation, blunderAlert }: EvalBarProps) 
           </span>
         </div>
       </div>
-
-      {/* Minimal blunder toast */}
-      {blunderAlert && (
-        <div
-          key={blunderAlert.id}
-          role="status"
-          aria-live="assertive"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-sm bg-red-950/95 border border-urgent/70 text-red-100 rounded-xl px-3 py-2 shadow-2xl flex items-center justify-between gap-2.5"
-        >
-          <div className="text-xs font-mono truncate">
-            <span className="text-urgent font-bold">Blunder</span>{' '}
-            <span className="text-white font-semibold">{blunderAlert.moveSan}</span>{' '}
-            <span className="text-red-200">
-              {formatBlunderDelta(blunderAlert.evalDelta, blunderAlert.evalScore)}
-            </span>
-          </div>
-          {blunderAlert.topCountries.length > 0 && (
-            <div className="flex items-center gap-1 shrink-0">
-              {blunderAlert.topCountries.slice(0, 3).map((code) => (
-                <CountryFlag key={code} code={code} className="w-4 h-3 rounded-[2px]" />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </>
   );
 }
