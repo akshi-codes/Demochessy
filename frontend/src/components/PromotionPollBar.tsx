@@ -17,8 +17,8 @@ interface PromotionPollBarProps {
 
 export function PromotionPollBar({ poll, canVote, myVote, onVote }: PromotionPollBarProps) {
   const pieceColor: 'w' | 'b' = poll.team === 'CHAMPION' ? 'w' : 'b';
-  const accentBg = poll.team === 'CHAMPION' ? 'bg-champion/25' : 'bg-world/25';
-  const accentBorder = poll.team === 'CHAMPION' ? 'border-champion' : 'border-world';
+  const accentBg = poll.team === 'CHAMPION' ? 'bg-slate-100/20' : 'bg-slate-400/20';
+  const accentBorder = poll.team === 'CHAMPION' ? 'border-slate-100/80' : 'border-slate-400/80';
 
   return (
     <section className="bg-surface border border-borderline rounded-xl p-2.5 flex flex-col gap-2">

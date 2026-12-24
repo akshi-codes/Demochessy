@@ -31,9 +31,9 @@ export function VoteLeaderboard({
   syncVotesCast,
   onCastVote,
 }: VoteLeaderboardProps) {
-  const accentBg = turn === 'CHAMPION' ? 'bg-champion/25' : 'bg-world/25';
-  const accentBorder = turn === 'CHAMPION' ? 'border-champion/70' : 'border-world/70';
-  const accentText = turn === 'CHAMPION' ? 'text-champion' : 'text-world';
+  const accentBg = turn === 'CHAMPION' ? 'bg-slate-100/20' : 'bg-slate-400/20';
+  const accentBorder = turn === 'CHAMPION' ? 'border-slate-100/80' : 'border-slate-400/80';
+  const accentText = turn === 'CHAMPION' ? 'text-slate-50' : 'text-slate-200';
 
   return (
     <section className="bg-surface border border-borderline rounded-xl p-2 sm:p-3.5 flex flex-col gap-1.5 sm:gap-2.5">
@@ -64,7 +64,7 @@ export function VoteLeaderboard({
               {lastMove.is_blunder ? '??' : ''}
             </span>
             {lastMove.was_bot_fallback ? (
-              <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-obsidian border border-borderline text-[9px] font-mono text-amber-300">
+              <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded bg-obsidian border border-borderline text-[9px] font-mono text-slate-300">
                 <Bot className="w-2.5 h-2.5" />
                 Bot
               </span>

@@ -155,7 +155,8 @@ export function LiveBoard({
     if (selectedSquare) {
       styles[selectedSquare] = {
         ...styles[selectedSquare],
-        backgroundColor: turn === 'CHAMPION' ? 'rgba(56, 189, 248, 0.38)' : 'rgba(251, 146, 60, 0.38)',
+        backgroundColor:
+          turn === 'CHAMPION' ? 'rgba(248, 250, 252, 0.30)' : 'rgba(148, 163, 184, 0.32)',
       };
     }
 
@@ -172,7 +173,10 @@ export function LiveBoard({
     return styles;
   }, [lastMove, kingInCheckSquare, selectedSquare, legalMovesForSelected, turn]);
 
-  const activeColorHex = turn === 'CHAMPION' ? '#38BDF8' : '#FB923C';
+  const isWhiteTurn = turn === 'CHAMPION';
+  const activeColorHex = isWhiteTurn ? '#F8FAFC' : '#111827';
+  const activeOutlineHex = isWhiteTurn ? '#0B0E14' : '#E2E8F0';
+  const activeMineDashHex = isWhiteTurn ? '#0B0E14' : '#F8FAFC';
 
   // Build arrows from top-5 candidates, plus ensure user's own vote is visible even if outside top 5.
   const arrowEntries = useMemo(() => {
@@ -182,6 +186,7 @@ export function LiveBoard({
       isLeader: idx === 0,
       isMine: myVote === cand.uci,
       color: activeColorHex,
+      outline: activeOutlineHex,
     }));
 
     if (myVote && myVote.length >= 4 && !list.some((item) => item.uci === myVote)) {
@@ -190,15 +195,17 @@ export function LiveBoard({
         pct: 8,
         isLeader: false,
         isMine: true,
-        color: '#E2E8F0',
+        color: activeColorHex,
+        outline: activeOutlineHex,
       });
     }
     return list;
-  }, [candidates, myVote, activeColorHex]);
+  }, [candidates, myVote, activeColorHex, activeOutlineHex]);
 
   const renderArrow = (
     uci: string,
     color: string,
+    outline: string,
     strokeWidth: number,
     opacity: number,
     key: string,
@@ -228,6 +235,23 @@ export function LiveBoard({
         opacity={opacity}
         filter={opts?.isLeader || opts?.isFlash ? 'url(#wb-arrow-glow)' : undefined}
       >
+        {/* High-contrast outline so both white and black arrows pop on every square */}
+        <line
+          x1={start.x}
+          y1={start.y}
+          x2={end.x}
+          y2={end.y}
+          stroke={outline}
+          strokeWidth={strokeWidth + 4}
+          strokeLinecap="round"
+        />
+        <polygon
+          points={`${tipX},${tipY} ${baseLeftX},${baseLeftY} ${baseRightX},${baseRightY}`}
+          fill={outline}
+          stroke={outline}
+          strokeWidth={4}
+          strokeLinejoin="round"
+        />
         <line
           x1={start.x}
           y1={start.y}
@@ -245,13 +269,13 @@ export function LiveBoard({
               y1={start.y}
               x2={end.x}
               y2={end.y}
-              stroke="#FFFFFF"
+              stroke={activeMineDashHex}
               strokeWidth={3.5}
               strokeDasharray="10 10"
               strokeLinecap="round"
-              opacity={0.92}
+              opacity={0.95}
             />
-            <circle cx={fromCenter.x} cy={fromCenter.y} r={14} fill="none" stroke="#FFFFFF" strokeWidth={4} />
+            <circle cx={fromCenter.x} cy={fromCenter.y} r={14} fill="none" stroke={color} strokeWidth={4} />
           </>
         )}
       </g>
@@ -286,15 +310,15 @@ export function LiveBoard({
         }`}
       >
         <Chessboard
-          id="worldboard-live"
+          id="demochessy-live"
           position={fen}
           boardOrientation={orientation}
           arePiecesDraggable={canVoteNow && phase === 'VOTING'}
           onPieceDrop={handlePieceDrop}
           onSquareClick={handleSquareClick}
           customSquareStyles={customSquareStyles}
-          customDarkSquareStyle={{ backgroundColor: '#1E293B' }}
-          customLightSquareStyle={{ backgroundColor: '#334155' }}
+          customDarkSquareStyle={{ backgroundColor: '#242B36' }}
+          customLightSquareStyle={{ backgroundColor: '#4B5563' }}
           animationDuration={180}
         />
 
@@ -319,8 +343,9 @@ export function LiveBoard({
               renderArrow(
                 arrow.uci,
                 arrow.color,
+                arrow.outline,
                 arrowStrokeWidth(arrow.pct),
-                arrow.isMine ? Math.max(0.75, arrowOpacity(arrow.pct)) : arrowOpacity(arrow.pct),
+                arrow.isMine ? Math.max(0.82, arrowOpacity(arrow.pct)) : arrowOpacity(arrow.pct),
                 `vote-${arrow.uci}`,
                 { isLeader: arrow.isLeader, isMine: arrow.isMine },
               ),
@@ -330,6 +355,7 @@ export function LiveBoard({
             renderArrow(
               flashArrow.uci,
               flashArrow.isBlunder ? '#EF4444' : '#34D399',
+              '#0B0E14',
               18,
               0.92,
               `flash-${flashArrow.ts}`,

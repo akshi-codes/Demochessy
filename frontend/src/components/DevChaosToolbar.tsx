@@ -36,17 +36,17 @@ export function DevChaosToolbar({
 
   return (
     <div className="w-full max-w-6xl mx-auto mt-2">
-      <div className="bg-surface/90 border border-dashed border-amber-500/40 rounded-xl overflow-hidden">
+      <div className="bg-surface/90 border border-dashed border-slate-600/70 rounded-xl overflow-hidden">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono text-amber-300 hover:bg-obsidian/40"
+          className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:bg-obsidian/40"
         >
           <span className="inline-flex items-center gap-2">
             <Bug className="w-3.5 h-3.5" />
             DEV CHAOS TOOLBAR
             {devSimEnabled && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 text-[10px]">
+              <span className="px-1.5 py-0.5 rounded bg-slate-100/15 text-slate-100 text-[10px]">
                 BOTS ON
               </span>
             )}
@@ -65,7 +65,7 @@ export function DevChaosToolbar({
                 onClick={() => onToggleSim(!devSimEnabled)}
                 className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-lg border text-xs font-mono font-bold transition ${
                   devSimEnabled
-                    ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                    ? 'bg-slate-100/15 border-slate-200 text-white'
                     : 'bg-obsidian border-borderline text-slate-200 hover:border-slate-500'
                 }`}
               >

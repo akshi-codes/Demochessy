@@ -58,7 +58,7 @@ export function HeaderHUD({
           <div
             className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
               turn === 'CHAMPION' && phase === 'VOTING'
-                ? 'border-champion/70 bg-champion/10 text-slate-100'
+                ? 'border-slate-100/80 bg-slate-100/10 text-slate-50'
                 : 'border-borderline bg-obsidian/60 text-slate-300'
             }`}
           >
@@ -77,7 +77,7 @@ export function HeaderHUD({
           <div
             className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
               turn === 'WORLD' && phase === 'VOTING'
-                ? 'border-world/70 bg-world/10 text-slate-100'
+                ? 'border-slate-500 bg-obsidian text-slate-100'
                 : 'border-borderline bg-obsidian/60 text-slate-300'
             }`}
           >
@@ -118,7 +118,7 @@ export function HeaderHUD({
               <span className="hidden xs:inline">live</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-amber-400 font-mono">
+            <span className="inline-flex items-center gap-1 text-slate-400 font-mono">
               <WifiOff className="w-3 h-3" />
               {reconnecting ? 'reconnecting' : 'offline'}
             </span>

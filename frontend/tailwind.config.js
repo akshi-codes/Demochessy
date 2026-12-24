@@ -11,11 +11,11 @@ export default {
         surface: '#131823',
         borderline: '#1F2737',
         champion: {
-          DEFAULT: '#38BDF8',
-          crown: '#FBBF24',
+          DEFAULT: '#F8FAFC',
+          crown: '#CBD5E1',
         },
         world: {
-          DEFAULT: '#FB923C',
+          DEFAULT: '#94A3B8',
         },
         urgent: '#EF4444',
       },

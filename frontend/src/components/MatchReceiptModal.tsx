@@ -38,7 +38,7 @@ export function MatchReceiptModal({
   useEffect(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
       try {
-        const probe = new File([''], 'worldboard.png', { type: 'image/png' });
+        const probe = new File([''], 'demochessy.png', { type: 'image/png' });
         setCanNativeShare(navigator.canShare({ files: [probe] }));
       } catch {
         setCanNativeShare(false);
@@ -119,7 +119,7 @@ export function MatchReceiptModal({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `worldboard-${receipt.game_id.toLowerCase()}.png`;
+      link.download = `demochessy-${receipt.game_id.toLowerCase()}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -152,11 +152,11 @@ export function MatchReceiptModal({
     setBusyAction('share');
     try {
       const blob = await renderCardBlob();
-      const file = new File([blob], `worldboard-${receipt.game_id.toLowerCase()}.png`, {
+      const file = new File([blob], `demochessy-${receipt.game_id.toLowerCase()}.png`, {
         type: 'image/png',
       });
       await navigator.share({
-        title: `WorldBoard #${receipt.game_id}`,
+        title: `Demochessy #${receipt.game_id}`,
         text: tweetText,
         files: [file],
       });
@@ -252,8 +252,8 @@ export function MatchReceiptModal({
                   id={`receipt-board-${receipt.game_id}`}
                   position={receipt.final_fen}
                   arePiecesDraggable={false}
-                  customDarkSquareStyle={{ backgroundColor: '#1E293B' }}
-                  customLightSquareStyle={{ backgroundColor: '#334155' }}
+                  customDarkSquareStyle={{ backgroundColor: '#242B36' }}
+                  customLightSquareStyle={{ backgroundColor: '#4B5563' }}
                   animationDuration={0}
                 />
               </div>

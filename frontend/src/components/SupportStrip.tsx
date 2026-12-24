@@ -61,7 +61,7 @@ export function SupportStrip({ country, compact = false }: SupportStripProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200"
             >
-              <Coffee className="w-3 h-3 text-amber-400" />
+              <Coffee className="w-3 h-3 text-slate-300" />
               Support the game
             </a>
             {hasUpi && (
@@ -136,7 +136,7 @@ export function SupportStrip({ country, compact = false }: SupportStripProps) {
             href={bmcUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shrink-0 transition"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-slate-100 hover:bg-white text-slate-950 text-xs font-bold shrink-0 transition"
           >
             <Coffee className="w-4 h-4" />
             Buy me a coffee
