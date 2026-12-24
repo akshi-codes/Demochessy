@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { ComingSoonCard } from './components/ComingSoonCard';
 import { DevChaosToolbar } from './components/DevChaosToolbar';
 import { EvalBar } from './components/EvalBar';
 import { HeaderHUD } from './components/HeaderHUD';
 import { LiveBoard } from './components/LiveBoard';
 import { MatchReceiptModal } from './components/MatchReceiptModal';
+import { MoveStrip } from './components/MoveStrip';
 import { PromotionPollBar } from './components/PromotionPollBar';
 import { SupportStrip } from './components/SupportStrip';
 import { VoteLeaderboard } from './components/VoteLeaderboard';
@@ -60,7 +62,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-obsidian text-slate-100 safe-area-pad flex flex-col gap-3">
+    <div className="min-h-[100dvh] w-full bg-obsidian text-slate-100 safe-area-pad flex flex-col gap-2 sm:gap-3">
       <HeaderHUD
         gameId={state.gameId}
         phase={state.phase}
@@ -77,8 +79,8 @@ export default function App() {
       />
 
       {/* Mobile-first stacked layout -> Laptop 2-column broadcast view */}
-      <main className="w-full max-w-6xl mx-auto flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,640px)_minmax(300px,1fr)] gap-3 lg:gap-6 items-start">
-        <section className="flex flex-col lg:flex-row gap-2.5 lg:gap-3 items-stretch w-full">
+      <main className="w-full max-w-6xl mx-auto flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,640px)_minmax(300px,1fr)] gap-2 lg:gap-6 items-start">
+        <section className="flex flex-col lg:flex-row gap-1.5 lg:gap-3 items-stretch w-full">
           <div className="order-2 lg:order-1 w-full lg:w-auto flex">
             <EvalBar
               evalScore={state.evalScore}
@@ -108,7 +110,7 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="flex flex-col gap-3 w-full">
+        <aside className="flex flex-col gap-2 w-full">
           {state.phase === 'VOTING' && state.promotionPoll && (
             <PromotionPollBar
               poll={state.promotionPoll}
@@ -137,31 +139,11 @@ export default function App() {
             onCastVote={castVote}
           />
 
-          {/* Recent Moves Strip */}
-          {state.moveHistory.length > 0 && (
-            <section className="flex flex-wrap gap-1.5 px-1 max-h-20 overflow-y-auto">
-              {state.moveHistory.slice(-18).map((mv) => (
-                <span
-                  key={mv.ply}
-                  className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${
-                    mv.is_blunder
-                      ? 'border-urgent/60 bg-urgent/15 text-red-200'
-                      : mv.team === 'CHAMPION'
-                        ? 'border-borderline bg-surface text-champion'
-                        : 'border-borderline bg-surface text-world'
-                  }`}
-                >
-                  {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}. ` : ''}
-                  {mv.san}
-                  {mv.is_blunder ? '??' : ''}
-                </span>
-              ))}
-            </section>
-          )}
+          <MoveStrip moves={state.moveHistory} />
         </aside>
       </main>
 
-      <footer className="w-full max-w-6xl mx-auto pt-1">
+      <footer className="w-full max-w-6xl mx-auto pt-0.5">
         <SupportStrip country={state.you?.country ?? null} compact />
       </footer>
 
@@ -172,6 +154,8 @@ export default function App() {
         onSelectCountry={switchCountryOverride}
         onToggleSim={toggleDevSim}
       />
+
+      {state.phase === 'VOTING' && <ComingSoonCard />}
 
       {state.phase === 'COOLDOWN' && state.receipt && (
         <MatchReceiptModal

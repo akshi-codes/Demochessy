@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Globe, RotateCcw, Volume2, VolumeX, Wifi, WifiOff, X } from 'lucide-react';
+import { Globe, RotateCcw, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, SeriesStats, Team } from '../types';
 import { CountryFlag } from './CountryFlag';
 
@@ -32,12 +31,9 @@ export function HeaderHUD({
   onToggleMute,
   onFlipBoard,
 }: HeaderHUDProps) {
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [bannerExpanded, setBannerExpanded] = useState(false);
-
   return (
-    <header className="w-full max-w-6xl mx-auto flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2 bg-surface border border-borderline rounded-xl px-2.5 sm:px-4 py-1.5">
+    <header className="w-full max-w-6xl mx-auto flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2 bg-surface border border-borderline rounded-xl px-2.5 sm:px-4 py-1">
         {/* Clean text wordmark (no logo icon) */}
         <div className="flex items-baseline gap-2 min-w-0">
           <span className="font-display font-extrabold tracking-[-0.04em] text-[17px] sm:text-xl leading-none select-none">
@@ -91,13 +87,13 @@ export function HeaderHUD({
           </div>
         </div>
 
-        {/* Controls (timer lives solely on the board progress bar) */}
+        {/* Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={onFlipBoard}
             aria-label="Flip board"
-            className="flex items-center justify-center w-11 h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
+            className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -106,7 +102,7 @@ export function HeaderHUD({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-            className="flex items-center justify-center w-11 h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
+            className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
           >
             {muted ? <VolumeX className="w-4 h-4 text-slate-600" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -115,7 +111,7 @@ export function HeaderHUD({
 
       {/* Minimal status line */}
       <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           {connected ? (
             <span className="inline-flex items-center gap-1 text-emerald-400 font-mono">
               <Wifi className="w-3 h-3" />
@@ -141,32 +137,10 @@ export function HeaderHUD({
           )}
         </div>
 
-        {!bannerDismissed && (
-          <div className="flex items-center gap-1 bg-surface border border-borderline rounded-full pl-2.5 pr-1 py-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setBannerExpanded((v) => !v)}
-              className="text-[11px] text-slate-400 hover:text-slate-100 whitespace-nowrap"
-            >
-              1v1 derbies soon
-            </button>
-            <button
-              type="button"
-              onClick={() => setBannerDismissed(true)}
-              aria-label="Dismiss"
-              className="flex items-center justify-center w-5 h-5 rounded-full text-slate-500 hover:text-slate-200"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        )}
+        <span className="sm:hidden font-mono text-[10px] text-slate-500">
+          #{gameId}
+        </span>
       </div>
-
-      {!bannerDismissed && bannerExpanded && (
-        <div className="px-2 text-[11px] text-slate-400">
-          Direct country vs. country matches open once daily traffic grows.
-        </div>
-      )}
     </header>
   );
 }
