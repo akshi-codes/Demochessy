@@ -70,7 +70,6 @@ export default function App() {
         phase={state.phase}
         turn={state.turn}
         champion={state.champion}
-        series={state.series}
         onlineCounts={state.onlineCounts}
         you={state.you}
         connected={state.connected}

@@ -1,5 +1,5 @@
 import { ArrowUpDown, Globe, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
-import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, SeriesStats, Team } from '../types';
+import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, Team } from '../types';
 import { formatGameLabel } from '../utils/evalFormat';
 import { BrandWordmark } from './BrandWordmark';
 import { CountryFlag } from './CountryFlag';
@@ -9,7 +9,6 @@ interface HeaderHUDProps {
   phase: Phase;
   turn: Team;
   champion: ChampionInfo;
-  series: SeriesStats;
   onlineCounts: OnlineCounts;
   you: ClientInfo | null;
   connected: boolean;
@@ -45,7 +44,6 @@ export function HeaderHUD({
   phase,
   turn,
   champion,
-  series,
   onlineCounts,
   you,
   connected,
@@ -63,14 +61,6 @@ export function HeaderHUD({
           <BrandWordmark className="text-[15px] xs:text-[17px] sm:text-xl" />
           <span className="hidden sm:inline font-mono text-[11px] text-slate-500">
             {formatGameLabel(gameId)}
-          </span>
-          <span
-            className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 ml-1"
-            title="All-time score"
-          >
-            <span className="text-champion">{series.champion_defenses}</span>
-            <span>–</span>
-            <span className="text-world">{series.world_wins}</span>
           </span>
         </div>
 
