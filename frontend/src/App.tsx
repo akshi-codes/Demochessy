@@ -3,6 +3,7 @@ import { ComingSoonCard } from './components/ComingSoonCard';
 import { DevChaosToolbar } from './components/DevChaosToolbar';
 import { EvalBar } from './components/EvalBar';
 import { HeaderHUD } from './components/HeaderHUD';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { LiveBoard } from './components/LiveBoard';
 import { MatchReceiptModal } from './components/MatchReceiptModal';
 import { MoveStrip } from './components/MoveStrip';
@@ -15,6 +16,7 @@ import { soundEngine } from './utils/sounds';
 export default function App() {
   const { state, countryOverride, castVote, castPromoVote, toggleDevSim, switchCountryOverride } = useWorldBoardWS();
   const [manualFlip, setManualFlip] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const lastTickSecRef = useRef<number | null>(null);
@@ -76,6 +78,7 @@ export default function App() {
         muted={muted}
         onToggleMute={handleToggleMute}
         onFlipBoard={() => setManualFlip((v) => !v)}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
 
       {/* Mobile-first stacked layout -> Laptop 2-column broadcast view */}
@@ -154,7 +157,15 @@ export default function App() {
         onToggleSim={toggleDevSim}
       />
 
-      {state.phase === 'VOTING' && <ComingSoonCard />}
+      {state.phase === 'VOTING' && !leaderboardOpen && <ComingSoonCard />}
+
+      {leaderboardOpen && (
+        <LeaderboardModal
+          entries={state.leaderboard}
+          champion={state.champion}
+          onClose={() => setLeaderboardOpen(false)}
+        />
+      )}
 
       {state.phase === 'COOLDOWN' && state.receipt && (
         <MatchReceiptModal

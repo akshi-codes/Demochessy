@@ -17,6 +17,7 @@ from app.models import (
     ChampionInfo,
     ClientInfo,
     GameOverMessage,
+    LeaderboardEntry,
     MatchReceipt,
     MatchStartedMessage,
     MoveExecutedMessage,
@@ -135,6 +136,18 @@ class GameManager:
             reign_wins=self.state.reign_wins,
             best_reign=self.state.best_reign,
         )
+
+    def get_leaderboard(self, limit: int = 3) -> list[LeaderboardEntry]:
+        ranked = [
+            (code, wins)
+            for code, wins in self.state.country_titles.items()
+            if wins > 0 and normalize_country_code(code) != UNKNOWN_COUNTRY
+        ]
+        ranked.sort(key=lambda item: (-item[1], item[0]))
+        return [
+            LeaderboardEntry(code=code, name=country_name(code), wins=wins)
+            for code, wins in ranked[:limit]
+        ]
 
     def active_team(self) -> Team:
         return "CHAMPION" if self.board.turn == chess.WHITE else "WORLD"
@@ -428,6 +441,7 @@ class GameManager:
             turn_ends_at_ms=self.turn_ends_at_ms,
             receipt=receipt,
             series=new_series,
+            leaderboard=self.get_leaderboard(limit=3),
         )
 
     def execute_turn(
@@ -600,6 +614,7 @@ class GameManager:
             turn=self.active_team(),
             champion=self.champion_info(),
             series=self.state.series.model_copy(),
+            leaderboard=self.get_leaderboard(limit=3),
             server_now_ms=ts,
             turn_ends_at_ms=self.turn_ends_at_ms,
             eval_score=self.eval_score,
@@ -647,6 +662,7 @@ class GameManager:
             turn=self.active_team(),
             champion=self.champion_info(),
             series=self.state.series.model_copy(),
+            leaderboard=self.get_leaderboard(limit=3),
             server_now_ms=ts,
             turn_ends_at_ms=self.turn_ends_at_ms,
             eval_score=self.eval_score,

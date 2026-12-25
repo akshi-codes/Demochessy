@@ -46,6 +46,12 @@ class SeriesStats(BaseModel):
     draws: int = 0
 
 
+class LeaderboardEntry(BaseModel):
+    code: str
+    name: str
+    wins: int
+
+
 class CandidateMove(BaseModel):
     uci: str
     san: str
@@ -133,6 +139,7 @@ class StateSyncMessage(BaseModel):
     turn: Team
     champion: ChampionInfo
     series: SeriesStats
+    leaderboard: list[LeaderboardEntry] = Field(default_factory=list)
     server_now_ms: int
     turn_ends_at_ms: int
     eval_score: float
@@ -192,6 +199,7 @@ class GameOverMessage(BaseModel):
     turn_ends_at_ms: int
     receipt: MatchReceipt
     series: SeriesStats
+    leaderboard: list[LeaderboardEntry] = Field(default_factory=list)
 
 
 class MatchStartedMessage(BaseModel):
@@ -202,6 +210,7 @@ class MatchStartedMessage(BaseModel):
     turn: Team
     champion: ChampionInfo
     series: SeriesStats
+    leaderboard: list[LeaderboardEntry] = Field(default_factory=list)
     server_now_ms: int
     turn_ends_at_ms: int
     eval_score: float

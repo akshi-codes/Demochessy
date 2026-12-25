@@ -294,6 +294,8 @@ def test_world_checkmate_transfers_crown_and_records_receipt(tmp_path: Path) -> 
     assert res.game_over is not None
     receipt = res.game_over.receipt
     assert receipt.winner == "WORLD"
+    assert res.game_over.leaderboard[0].code == "BR"
+    assert res.game_over.leaderboard[0].wins == 1
     assert receipt.termination == "CHECKMATE"
     assert receipt.previous_champion.code == "IN"
     assert receipt.next_champion.code == "BR"
@@ -461,6 +463,8 @@ def test_un_country_never_wins_crown_and_biggest_blunder_in_receipt(tmp_path: Pa
     assert res.game_over is not None
     receipt = res.game_over.receipt
     assert receipt.winner == "WORLD"
+    assert res.game_over.leaderboard[0].code == "JP"
+    assert res.game_over.leaderboard[0].wins == 1
     assert receipt.next_champion.code == "JP"
     assert receipt.next_champion.crowned is True
     assert receipt.mvp_country is not None

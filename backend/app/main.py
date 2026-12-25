@@ -218,6 +218,7 @@ def create_app(
             "turn": gm.active_team(),
             "champion": gm.champion_info().model_dump(),
             "series": gm.state.series.model_dump(),
+            "leaderboard": [entry.model_dump() for entry in gm.get_leaderboard(limit=3)],
             "server_now_ms": now,
             "turn_ends_at_ms": gm.turn_ends_at_ms,
             "eval_score": gm.eval_score,

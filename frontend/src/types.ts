@@ -38,6 +38,12 @@ export interface SeriesStats {
   draws: number;
 }
 
+export interface LeaderboardEntry {
+  code: string;
+  name: string;
+  wins: number;
+}
+
 export interface CandidateMove {
   uci: string;
   san: string;
@@ -123,6 +129,7 @@ export interface StateSyncMessage {
   turn: Team;
   champion: ChampionInfo;
   series: SeriesStats;
+  leaderboard?: LeaderboardEntry[];
   server_now_ms: number;
   turn_ends_at_ms: number;
   eval_score: number;
@@ -182,6 +189,7 @@ export interface GameOverMessage {
   turn_ends_at_ms: number;
   receipt: MatchReceipt;
   series: SeriesStats;
+  leaderboard?: LeaderboardEntry[];
 }
 
 export interface MatchStartedMessage {
@@ -192,6 +200,7 @@ export interface MatchStartedMessage {
   turn: Team;
   champion: ChampionInfo;
   series: SeriesStats;
+  leaderboard?: LeaderboardEntry[];
   server_now_ms: number;
   turn_ends_at_ms: number;
   eval_score: number;
@@ -227,6 +236,7 @@ export interface WorldBoardState {
   turn: Team;
   champion: ChampionInfo;
   series: SeriesStats;
+  leaderboard: LeaderboardEntry[];
   turnEndsAtMs: number;
   turnDurationMs: number;
   clockOffsetMs: number;

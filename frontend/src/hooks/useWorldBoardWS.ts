@@ -205,6 +205,7 @@ const INITIAL_STATE: WorldBoardState = {
   turn: 'CHAMPION',
   champion: { code: 'IN', name: 'India', reign_wins: 0, best_reign: 0 },
   series: { total_matches: 0, champion_defenses: 0, world_wins: 0, draws: 0 },
+  leaderboard: [],
   turnEndsAtMs: Date.now() + 10_000,
   turnDurationMs: 10_000,
   clockOffsetMs: 0,
@@ -287,6 +288,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           turn: msg.turn,
           champion: msg.champion,
           series: msg.series,
+          leaderboard: msg.leaderboard ?? prev.leaderboard,
           turnEndsAtMs: msg.turn_ends_at_ms,
           turnDurationMs:
             msg.phase === 'VOTING'
@@ -430,6 +432,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           promotionPoll: null,
           myPromoVote: null,
           series: msg.series,
+          leaderboard: msg.leaderboard ?? prev.leaderboard,
           isDeadHeat: false,
           candidates: [],
           myVote: null,
@@ -461,6 +464,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             turn: msg.turn,
             champion: msg.champion,
             series: msg.series,
+            leaderboard: msg.leaderboard ?? prev.leaderboard,
             clockOffsetMs: offset,
             turnEndsAtMs: msg.turn_ends_at_ms,
             turnDurationMs: Math.max(1000, msg.turn_ends_at_ms - msg.server_now_ms),
