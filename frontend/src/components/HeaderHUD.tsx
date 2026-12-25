@@ -1,6 +1,7 @@
 import { ArrowUpDown, Globe, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, SeriesStats, Team } from '../types';
 import { formatGameLabel } from '../utils/evalFormat';
+import { BrandWordmark } from './BrandWordmark';
 import { CountryFlag } from './CountryFlag';
 
 interface HeaderHUDProps {
@@ -35,12 +36,9 @@ export function HeaderHUD({
   return (
     <header className="w-full max-w-6xl mx-auto flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 bg-surface border border-borderline rounded-xl px-2.5 sm:px-4 py-1">
-        {/* Clean text wordmark (no logo icon) */}
+        {/* Animated text wordmark: Democracy -> Demochessy */}
         <div className="flex items-baseline gap-2 min-w-0">
-          <span className="font-display font-extrabold tracking-[-0.04em] text-[17px] sm:text-xl leading-none select-none">
-            <span className="text-slate-50">Demo</span>
-            <span className="text-champion italic">chessy</span>
-          </span>
+          <BrandWordmark />
           <span className="hidden sm:inline font-mono text-[11px] text-slate-500">
             {formatGameLabel(gameId)}
           </span>

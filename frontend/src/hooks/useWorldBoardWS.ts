@@ -354,7 +354,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         }
         flashTimerRef.current = window.setTimeout(() => {
           setState((prev) => ({ ...prev, flashArrow: null }));
-        }, 850);
+        }, 1050);
 
         setState((prev) => {
           const nextVotesCast = myPriorVote !== null ? prev.syncVotesCast + 1 : prev.syncVotesCast;
@@ -396,7 +396,9 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
             defaultPromotion: msg.default_promotion,
             myPromoVote: null,
             lastMove: record,
-            moveHistory: [...prev.moveHistory, record],
+            moveHistory: prev.moveHistory.some((m) => m.ply === record.ply)
+              ? prev.moveHistory
+              : [...prev.moveHistory, record],
             syncAgreed: nextAgreed,
             syncVotesCast: nextVotesCast,
             syncRate: nextSyncRate,

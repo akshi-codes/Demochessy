@@ -173,9 +173,10 @@ export function LiveBoard({
     return styles;
   }, [lastMove, kingInCheckSquare, selectedSquare, legalMovesForSelected, turn]);
 
-  const activeColorHex = '#6BA06B';
+  // Voting phase: calm cool slate-silver (yours pops crisp ivory); final move: bright green!
+  const activeColorHex = '#CBD5E1';
   const activeOutlineHex = '#0B0E14';
-  const activeMineDashHex = '#F8FAFC';
+  const activeMineDashHex = '#0B0E14';
 
   // Build arrows from top-5 candidates, plus ensure user's own vote is visible even if outside top 5.
   const arrowEntries = useMemo(() => {
@@ -184,7 +185,7 @@ export function LiveBoard({
       pct: cand.pct,
       isLeader: idx === 0,
       isMine: myVote === cand.uci,
-      color: activeColorHex,
+      color: myVote === cand.uci ? '#F8FAFC' : activeColorHex,
       outline: activeOutlineHex,
     }));
 
@@ -194,7 +195,7 @@ export function LiveBoard({
         pct: 8,
         isLeader: false,
         isMine: true,
-        color: activeColorHex,
+        color: '#F8FAFC',
         outline: activeOutlineHex,
       });
     }
@@ -364,10 +365,10 @@ export function LiveBoard({
           {flashArrow &&
             renderArrow(
               flashArrow.uci,
-              '#86B882',
-              '#0B0E14',
-              18,
-              0.92,
+              '#22C55E',
+              '#052E16',
+              20,
+              0.96,
               `flash-${flashArrow.ts}`,
               { isFlash: true },
             )}

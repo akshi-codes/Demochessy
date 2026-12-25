@@ -6,6 +6,12 @@ interface MoveStripProps {
   moves: MoveRecord[];
 }
 
+function moveChipClass(team: MoveRecord['team']): string {
+  return team === 'CHAMPION'
+    ? 'border-slate-200 bg-slate-100 text-slate-950 font-semibold'
+    : 'border-zinc-600 bg-zinc-900 text-slate-100 font-medium';
+}
+
 export function MoveStrip({ moves }: MoveStripProps) {
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -32,9 +38,7 @@ export function MoveStrip({ moves }: MoveStripProps) {
             {moves.map((mv) => (
               <span
                 key={mv.ply}
-                className={`shrink-0 font-mono text-[11px] px-1.5 py-0.5 rounded border border-borderline bg-obsidian ${
-                  mv.team === 'CHAMPION' ? 'text-champion' : 'text-world'
-                }`}
+                className={`shrink-0 font-mono text-[11px] px-1.5 py-0.5 rounded border ${moveChipClass(mv.team)}`}
               >
                 {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
                 {mv.san}
@@ -62,9 +66,7 @@ export function MoveStrip({ moves }: MoveStripProps) {
           {moves.map((mv) => (
             <span
               key={mv.ply}
-              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border border-borderline bg-obsidian ${
-                mv.team === 'CHAMPION' ? 'text-champion' : 'text-world'
-              }`}
+              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${moveChipClass(mv.team)}`}
             >
               {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
               {mv.san}
