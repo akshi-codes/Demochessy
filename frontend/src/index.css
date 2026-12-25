@@ -48,3 +48,9 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Crisp subtle light rim around black chess pieces for instant contrast on dark squares */
+[data-piece^='b'] > svg {
+  filter: drop-shadow(0 0 1px rgba(248, 250, 252, 0.8))
+    drop-shadow(0 0 0.5px rgba(248, 250, 252, 0.85));
+}

@@ -8,6 +8,7 @@ import {
   arrowStrokeWidth,
   buildArrowGeometry,
 } from '../utils/boardCoords';
+import { CUSTOM_CHESS_PIECES } from '../utils/customPieces';
 import { ChessPieceIcon } from './ChessPieceIcon';
 
 interface LiveBoardProps {
@@ -172,10 +173,9 @@ export function LiveBoard({
     return styles;
   }, [lastMove, kingInCheckSquare, selectedSquare, legalMovesForSelected, turn]);
 
-  const isWhiteTurn = turn === 'CHAMPION';
-  const activeColorHex = isWhiteTurn ? '#F8FAFC' : '#111827';
-  const activeOutlineHex = isWhiteTurn ? '#0B0E14' : '#E2E8F0';
-  const activeMineDashHex = isWhiteTurn ? '#0B0E14' : '#F8FAFC';
+  const activeColorHex = '#6BA06B';
+  const activeOutlineHex = '#0B0E14';
+  const activeMineDashHex = '#F8FAFC';
 
   // Build arrows from top-5 candidates, plus ensure user's own vote is visible even if outside top 5.
   const arrowEntries = useMemo(() => {
@@ -294,8 +294,12 @@ export function LiveBoard({
 
   return (
     <div className="relative w-full max-w-[600px] mx-auto">
-      {/* Single authoritative countdown bar */}
-      <div className="h-2 w-full bg-borderline rounded-t-xl overflow-hidden">
+      {/* Single authoritative countdown bar (thickens subtly in final 2.5s) */}
+      <div
+        className={`w-full bg-borderline rounded-t-xl overflow-hidden transition-[height] duration-150 ${
+          isUrgent ? 'h-3.5' : 'h-2'
+        }`}
+      >
         <div
           className={`h-full transition-[width] duration-75 ease-linear ${barColor}`}
           style={{ width: `${progressPct}%` }}
@@ -322,8 +326,9 @@ export function LiveBoard({
           onPieceDrop={handlePieceDrop}
           onSquareClick={handleSquareClick}
           customSquareStyles={customSquareStyles}
-          customDarkSquareStyle={{ backgroundColor: '#242B36' }}
-          customLightSquareStyle={{ backgroundColor: '#4B5563' }}
+          customDarkSquareStyle={{ backgroundColor: '#36404F' }}
+          customLightSquareStyle={{ backgroundColor: '#5F6B7C' }}
+          customPieces={CUSTOM_CHESS_PIECES}
           animationDuration={180}
         />
 
@@ -359,8 +364,8 @@ export function LiveBoard({
           {flashArrow &&
             renderArrow(
               flashArrow.uci,
-              flashArrow.team === 'CHAMPION' ? '#F8FAFC' : '#111827',
-              flashArrow.team === 'CHAMPION' ? '#0B0E14' : '#E2E8F0',
+              '#86B882',
+              '#0B0E14',
               18,
               0.92,
               `flash-${flashArrow.ts}`,

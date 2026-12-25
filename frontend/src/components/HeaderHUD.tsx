@@ -1,5 +1,6 @@
-import { Globe, RotateCcw, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { ArrowUpDown, Globe, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, SeriesStats, Team } from '../types';
+import { formatGameLabel } from '../utils/evalFormat';
 import { CountryFlag } from './CountryFlag';
 
 interface HeaderHUDProps {
@@ -41,7 +42,7 @@ export function HeaderHUD({
             <span className="text-champion italic">chessy</span>
           </span>
           <span className="hidden sm:inline font-mono text-[11px] text-slate-500">
-            #{gameId}
+            {formatGameLabel(gameId)}
           </span>
           <span
             className="hidden md:inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 ml-1"
@@ -95,7 +96,7 @@ export function HeaderHUD({
             aria-label="Flip board"
             className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-obsidian/70 focus:outline-none focus:ring-2 focus:ring-champion/50"
           >
-            <RotateCcw className="w-4 h-4" />
+            <ArrowUpDown className="w-4 h-4" />
           </button>
 
           <button
@@ -138,7 +139,7 @@ export function HeaderHUD({
         </div>
 
         <span className="sm:hidden font-mono text-[10px] text-slate-500">
-          #{gameId}
+          {formatGameLabel(gameId)}
         </span>
       </div>
     </header>

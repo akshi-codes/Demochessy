@@ -1,3 +1,9 @@
+export function formatGameLabel(gameId: string): string {
+  const match = gameId.match(/(\d+)$/);
+  if (!match) return gameId;
+  return `Game ${Number(match[1])}`;
+}
+
 export function formatEvalScore(score: number): string {
   if (score >= 50) return '+M';
   if (score <= -50) return '-M';

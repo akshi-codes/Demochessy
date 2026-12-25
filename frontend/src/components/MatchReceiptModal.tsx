@@ -3,7 +3,8 @@ import { Chessboard } from 'react-chessboard';
 import { toBlob } from 'html-to-image';
 import { Check, Copy, Download, Eye, Share2, Sparkles, Trophy, X } from 'lucide-react';
 import type { MatchReceipt } from '../types';
-import { formatTermination } from '../utils/evalFormat';
+import { CUSTOM_CHESS_PIECES } from '../utils/customPieces';
+import { formatGameLabel, formatTermination } from '../utils/evalFormat';
 import { CountryFlag } from './CountryFlag';
 import { SupportStrip } from './SupportStrip';
 
@@ -87,7 +88,7 @@ export function MatchReceiptModal({
 
   const tweetText = (() => {
     const lines = [
-      `Demochessy #${receipt.game_id}: ${
+      `Demochessy ${formatGameLabel(receipt.game_id)}: ${
         isDraw
           ? `Draw (${formatTermination(receipt.termination)}) in ${receipt.total_moves} moves`
           : receipt.next_champion.crowned
@@ -151,7 +152,7 @@ export function MatchReceiptModal({
         type: 'image/png',
       });
       await navigator.share({
-        title: `Demochessy #${receipt.game_id}`,
+        title: `Demochessy ${formatGameLabel(receipt.game_id)}`,
         text: tweetText,
         files: [file],
       });
@@ -225,7 +226,9 @@ export function MatchReceiptModal({
                   <span className="text-slate-50">Demo</span>
                   <span className="text-champion italic">chessy</span>
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">#{receipt.game_id}</span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {formatGameLabel(receipt.game_id)}
+                </span>
               </div>
               {isNewRecord && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-champion-crown/20 border border-champion-crown/60 text-[10px] font-mono font-bold text-champion-crown">
@@ -247,8 +250,9 @@ export function MatchReceiptModal({
                   id={`receipt-board-${receipt.game_id}`}
                   position={receipt.final_fen}
                   arePiecesDraggable={false}
-                  customDarkSquareStyle={{ backgroundColor: '#242B36' }}
-                  customLightSquareStyle={{ backgroundColor: '#4B5563' }}
+                  customDarkSquareStyle={{ backgroundColor: '#36404F' }}
+                  customLightSquareStyle={{ backgroundColor: '#5F6B7C' }}
+                  customPieces={CUSTOM_CHESS_PIECES}
                   animationDuration={0}
                 />
               </div>
