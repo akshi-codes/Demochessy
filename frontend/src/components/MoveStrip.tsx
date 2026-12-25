@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { MoveRecord } from '../types';
 
@@ -6,24 +6,62 @@ interface MoveStripProps {
   moves: MoveRecord[];
 }
 
-function moveChipClass(team: MoveRecord['team']): string {
-  return team === 'CHAMPION'
-    ? 'border-slate-200 bg-slate-100 text-slate-950 font-semibold'
-    : 'border-zinc-600 bg-zinc-900 text-slate-100 font-medium';
+interface MovePair {
+  moveNumber: number;
+  white: MoveRecord | null;
+  black: MoveRecord | null;
+}
+
+function groupMovePairs(moves: MoveRecord[]): MovePair[] {
+  const byNumber = new Map<number, MovePair>();
+  for (const mv of moves) {
+    const moveNumber = Math.ceil(mv.ply / 2);
+    let pair = byNumber.get(moveNumber);
+    if (!pair) {
+      pair = { moveNumber, white: null, black: null };
+      byNumber.set(moveNumber, pair);
+    }
+    if (mv.ply % 2 === 1) {
+      pair.white = mv;
+    } else {
+      pair.black = mv;
+    }
+  }
+  return Array.from(byNumber.values()).sort((a, b) => a.moveNumber - b.moveNumber);
+}
+
+function MovePairBox({ pair }: { pair: MovePair }) {
+  return (
+    <span className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-obsidian/90 px-1 py-0.5 font-mono text-[11px]">
+      <span className="text-[10px] text-slate-400 pl-0.5">{pair.moveNumber}.</span>
+      {pair.white && (
+        <span className="rounded px-1.5 py-0.5 bg-slate-100 text-slate-950 font-semibold leading-none">
+          {pair.white.san}
+        </span>
+      )}
+      {pair.black && (
+        <span className="rounded px-1.5 py-0.5 bg-zinc-900 text-slate-100 border border-zinc-600 font-medium leading-none">
+          {pair.black.san}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export function MoveStrip({ moves }: MoveStripProps) {
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep the latest move scrolled into view when collapsed.
+  const pairs = useMemo(() => groupMovePairs(moves), [moves]);
+
+  // Keep the latest move pair scrolled into view when collapsed.
   useEffect(() => {
     if (!expanded && scrollRef.current) {
       scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
     }
-  }, [moves.length, expanded]);
+  }, [pairs.length, expanded]);
 
-  if (moves.length === 0) {
+  if (pairs.length === 0) {
     return null;
   }
 
@@ -33,21 +71,15 @@ export function MoveStrip({ moves }: MoveStripProps) {
         {!expanded ? (
           <div
             ref={scrollRef}
-            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap"
+            className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap"
           >
-            {moves.map((mv) => (
-              <span
-                key={mv.ply}
-                className={`shrink-0 font-mono text-[11px] px-1.5 py-0.5 rounded border ${moveChipClass(mv.team)}`}
-              >
-                {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
-                {mv.san}
-              </span>
+            {pairs.map((pair) => (
+              <MovePairBox key={pair.moveNumber} pair={pair} />
             ))}
           </div>
         ) : (
           <span className="flex-1 font-mono text-[11px] text-slate-400 px-1">
-            {moves.length} moves
+            {pairs.length} {pairs.length === 1 ? 'move' : 'moves'}
           </span>
         )}
 
@@ -62,15 +94,9 @@ export function MoveStrip({ moves }: MoveStripProps) {
       </div>
 
       {expanded && (
-        <div className="flex flex-wrap gap-1 max-h-36 overflow-y-auto pt-1 border-t border-borderline">
-          {moves.map((mv) => (
-            <span
-              key={mv.ply}
-              className={`font-mono text-[11px] px-1.5 py-0.5 rounded border ${moveChipClass(mv.team)}`}
-            >
-              {mv.ply % 2 === 1 ? `${Math.ceil(mv.ply / 2)}.` : ''}
-              {mv.san}
-            </span>
+        <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-1.5 border-t border-borderline">
+          {pairs.map((pair) => (
+            <MovePairBox key={pair.moveNumber} pair={pair} />
           ))}
         </div>
       )}
