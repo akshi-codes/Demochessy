@@ -213,20 +213,20 @@ export function MatchReceiptModal({
           </button>
         </div>
 
-        {/* Scrollable Exportable Receipt Card */}
-        <div className="p-3 sm:p-4 overflow-y-auto">
+        {/* Scrollable Exportable Receipt Card (compact so SupportStrip fits cleanly on phone) */}
+        <div className="p-2.5 sm:p-3.5 overflow-y-auto">
           <div
             ref={cardRef}
-            className="rounded-xl border border-borderline bg-obsidian p-4 flex flex-col gap-3"
+            className="rounded-xl border border-borderline bg-obsidian p-3 flex flex-col gap-2.5"
           >
             {/* Card Header */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2">
-                <span className="font-display font-extrabold tracking-[-0.04em] text-base leading-none">
+                <span className="font-display font-extrabold tracking-[-0.04em] text-sm sm:text-base leading-none">
                   <span className="text-slate-50">Demo</span>
                   <span className="text-champion italic">chessy</span>
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="font-mono text-[10px] text-slate-500">
                   {formatGameLabel(receipt.game_id)}
                 </span>
               </div>
@@ -239,13 +239,13 @@ export function MatchReceiptModal({
             </div>
 
             {/* Headline */}
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight leading-snug text-slate-50">
+            <h2 className="text-base sm:text-lg font-bold tracking-tight leading-snug text-slate-50">
               {headline}
             </h2>
 
             {/* Final Mini-Board + Champion Badge */}
-            <div className="grid grid-cols-[120px_1fr] sm:grid-cols-[148px_1fr] gap-3 items-center">
-              <div className="w-[120px] sm:w-[148px] aspect-square rounded-lg overflow-hidden border border-borderline pointer-events-none">
+            <div className="grid grid-cols-[100px_1fr] sm:grid-cols-[118px_1fr] gap-2.5 items-center">
+              <div className="w-[100px] sm:w-[118px] aspect-square rounded-lg overflow-hidden border border-borderline pointer-events-none">
                 <Chessboard
                   id={`receipt-board-${receipt.game_id}`}
                   position={receipt.final_fen}
@@ -257,27 +257,27 @@ export function MatchReceiptModal({
                 />
               </div>
 
-              <div className="flex flex-col gap-2 min-w-0">
-                <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                    {receipt.next_champion.crowned ? 'New Champion' : 'Defending Champion'}
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="rounded-lg bg-surface border border-borderline p-2 flex flex-col gap-0.5">
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-slate-400">
+                    {receipt.next_champion.crowned ? 'New Champion' : 'Defending'}
                   </span>
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <CountryFlag
                       code={receipt.next_champion.code}
                       label={receipt.next_champion.name}
-                      className="w-6 h-4 rounded-[2px]"
+                      className="w-5 h-3.5 rounded-[2px]"
                     />
-                    <span className="font-bold text-sm sm:text-base text-slate-100 truncate">
+                    <span className="font-bold text-sm text-slate-100 truncate">
                       {receipt.next_champion.name}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-champion-crown">
-                    Streak: {receipt.next_champion.reign_wins}W · Best: {receipt.next_champion.best_reign}W
+                  <span className="font-mono text-[10px] text-champion-crown">
+                    Streak {receipt.next_champion.reign_wins}W · Best {receipt.next_champion.best_reign}W
                   </span>
                 </div>
 
-                <div className="rounded-lg bg-surface border border-borderline px-2.5 py-1.5 flex items-center justify-between text-xs">
+                <div className="rounded-lg bg-surface border border-borderline px-2 py-1 flex items-center justify-between text-[11px]">
                   <span className="text-slate-400">Result</span>
                   <span className="font-mono font-semibold text-slate-200">
                     {formatTermination(receipt.termination)}
@@ -286,61 +286,57 @@ export function MatchReceiptModal({
               </div>
             </div>
 
-            {/* 3 Stat Tiles */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono text-slate-400">MVP</span>
+            {/* Compact 3-Column Stat Row (fits horizontally on phone too) */}
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="rounded-lg bg-surface border border-borderline px-2 py-1.5 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[9px] font-mono text-slate-400">MVP</span>
                 {receipt.mvp_country ? (
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0">
                     <CountryFlag
                       code={receipt.mvp_country.code}
                       label={receipt.mvp_country.name}
-                      className="w-4 h-3 rounded-[2px]"
+                      className="w-3.5 h-2.5 rounded-[2px] shrink-0"
                     />
-                    <span className="font-semibold text-xs text-slate-100 truncate">
-                      {receipt.mvp_country.name}
-                    </span>
-                    <span className="font-mono text-[11px] text-champion ml-auto shrink-0">
+                    <span className="font-mono text-[11px] font-bold text-slate-100 truncate">
                       {receipt.mvp_country.share_pct}%
                     </span>
                   </div>
                 ) : (
-                  <span className="font-mono text-xs text-slate-400">
-                    {isDraw ? 'None' : 'Auto-Pilot'}
+                  <span className="font-mono text-[11px] text-slate-400 truncate">
+                    {isDraw ? 'None' : 'Bot'}
                   </span>
                 )}
               </div>
 
-              <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono text-slate-400">Moves</span>
-                <span className="font-mono text-xs font-bold text-slate-100">
+              <div className="rounded-lg bg-surface border border-borderline px-2 py-1.5 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[9px] font-mono text-slate-400">Moves</span>
+                <span className="font-mono text-[11px] font-bold text-slate-100">
                   {receipt.total_moves}
                 </span>
               </div>
 
-              <div className="rounded-lg bg-surface border border-borderline p-2.5 flex flex-col gap-1">
-                <span className="text-[10px] font-mono text-slate-400">Sync</span>
+              <div className="rounded-lg bg-surface border border-borderline px-2 py-1.5 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[9px] font-mono text-slate-400">Sync</span>
                 {syncVotesCast > 0 ? (
-                  <span className="font-mono text-xs font-bold text-slate-100">
-                    {syncRate}%{' '}
-                    <span className="font-normal text-slate-400">({syncVotesCast}v)</span>
+                  <span className="font-mono text-[11px] font-bold text-slate-100 truncate">
+                    {syncRate}%
                   </span>
                 ) : (
-                  <span className="font-mono text-xs text-slate-400">Watched</span>
+                  <span className="font-mono text-[11px] text-slate-400 truncate">–</span>
                 )}
               </div>
             </div>
           </div>
 
           {feedback && (
-            <div className="mt-2.5 rounded-lg bg-obsidian border border-champion/40 px-3 py-1.5 text-center text-xs font-mono text-champion inline-flex items-center justify-center gap-1.5 w-full">
+            <div className="mt-2 rounded-lg bg-obsidian border border-champion/40 px-3 py-1 text-center text-xs font-mono text-champion inline-flex items-center justify-center gap-1.5 w-full">
               <Check className="w-3.5 h-3.5" />
               {feedback}
             </div>
           )}
 
           {/* Support prompt sits OUTSIDE cardRef so exported PNG receipts stay clean */}
-          <div className="mt-3">
+          <div className="mt-2">
             <SupportStrip country={userCountry} />
           </div>
         </div>

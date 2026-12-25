@@ -65,7 +65,7 @@ export function LiveBoard({
 
   const flipped = orientation === 'black';
   const progressPct = Math.max(0, Math.min(100, (remainingMs / Math.max(1, turnDurationMs)) * 100));
-  const isUrgent = phase === 'VOTING' && remainingMs <= 2500 && remainingMs > 0;
+  const isUrgent = phase === 'VOTING' && remainingMs <= 3000 && remainingMs > 0;
   const barColor = isUrgent ? 'bg-urgent animate-pulse-urgent' : turn === 'CHAMPION' ? 'bg-champion' : 'bg-world';
 
   const legalMovesForSelected = useMemo(() => {
@@ -295,12 +295,8 @@ export function LiveBoard({
 
   return (
     <div className="relative w-full max-w-[600px] mx-auto">
-      {/* Single authoritative countdown bar (thickens subtly in final 2.5s) */}
-      <div
-        className={`w-full bg-borderline rounded-t-xl overflow-hidden transition-[height] duration-150 ${
-          isUrgent ? 'h-3.5' : 'h-2'
-        }`}
-      >
+      {/* Fixed-height countdown bar (no layout shift) */}
+      <div className="h-2 w-full bg-borderline rounded-t-xl overflow-hidden">
         <div
           className={`h-full transition-[width] duration-75 ease-linear ${barColor}`}
           style={{ width: `${progressPct}%` }}
@@ -309,9 +305,9 @@ export function LiveBoard({
 
       {/* Board + SVG Arrow Overlay */}
       <div
-        className={`relative w-full aspect-square rounded-b-xl overflow-hidden border border-t-0 shadow-2xl board-touch-guard ${
+        className={`relative w-full aspect-square rounded-b-xl overflow-hidden border border-t-0 shadow-2xl board-touch-guard transition-colors ${
           isUrgent
-            ? 'border-urgent/80'
+            ? 'border-urgent'
             : canVoteNow
               ? turn === 'CHAMPION'
                 ? 'border-champion/50'
@@ -373,6 +369,14 @@ export function LiveBoard({
               { isFlash: true },
             )}
         </svg>
+
+        {/* Pulsing red perimeter outline in final 3s (pieces stay 100% still) */}
+        {isUrgent && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none rounded-b-xl ring-[4px] ring-inset ring-urgent animate-pulse-urgent z-10"
+          />
+        )}
       </div>
 
       {/* Minimal status line (no second numeric timer) */}
