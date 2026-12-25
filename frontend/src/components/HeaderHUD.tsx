@@ -1,8 +1,9 @@
-import { ArrowUpDown, Globe, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { ArrowUpDown, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, Team } from '../types';
 import { formatGameLabel } from '../utils/evalFormat';
 import { BrandWordmark } from './BrandWordmark';
 import { CountryFlag } from './CountryFlag';
+import { EarthIcon } from './EarthIcon';
 
 interface HeaderHUDProps {
   gameId: string;
@@ -92,7 +93,7 @@ export function HeaderHUD({
                 : 'border-borderline bg-obsidian/60 text-slate-300'
             }`}
           >
-            <Globe className="w-3.5 h-3.5 text-world shrink-0" />
+            <EarthIcon className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">World</span>
             <span className="font-mono text-[11px] text-world">{onlineCounts.WORLD}</span>
           </div>

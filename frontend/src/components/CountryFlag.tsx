@@ -1,6 +1,6 @@
-import { Globe } from 'lucide-react';
 import * as Flags from 'country-flag-icons/react/3x2';
 import type { ComponentType, SVGProps } from 'react';
+import { EarthIcon } from './EarthIcon';
 
 type FlagComponent = ComponentType<SVGProps<SVGSVGElement> & { title?: string }>;
 
@@ -18,10 +18,9 @@ export function CountryFlag({ code, label, className = 'w-5 h-3.5 rounded-[2px] 
 
   if (!FlagSvg) {
     return (
-      <Globe
-        aria-label={label ?? 'International'}
-        className={`inline-block text-world shrink-0 ${className.includes('w-') ? '' : 'w-4 h-4'}`}
-        size={14}
+      <EarthIcon
+        label={label ?? 'International'}
+        className="w-3.5 h-3.5 shrink-0"
       />
     );
   }
