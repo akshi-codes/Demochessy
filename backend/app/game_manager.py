@@ -91,6 +91,9 @@ class GameManager:
 
         self._votes: dict[str, _VoteRecord] = {}
         self._promo_votes: dict[str, PromoPiece] = {}
+        # Tracks every distinct client_id that cast a move or promo vote per IP hash this turn
+        # (including clients that disconnected after voting) so IP rotation can't bypass the cap.
+        self._turn_voter_ids_by_ip: dict[str, set[str]] = {}
         self.default_promotion: PromoPiece = "q"
         self._vote_timestamps: dict[str, deque[int]] = {}
         self._ticker: deque[TickerEntry] = deque(maxlen=MAX_TICKER_ENTRIES)
@@ -182,6 +185,20 @@ class GameManager:
     def current_promo_vote_for(self, client_id: str) -> PromoPiece | None:
         return self._promo_votes.get(client_id)
 
+    def _allow_ip_turn_vote(self, client_id: str, ip_hash: str | None) -> bool:
+        if not ip_hash:
+            return True
+        voters = self._turn_voter_ids_by_ip.get(ip_hash)
+        if voters is None:
+            voters = set()
+            self._turn_voter_ids_by_ip[ip_hash] = voters
+        if client_id in voters:
+            return True
+        if len(voters) >= self.settings.max_clients_per_ip:
+            return False
+        voters.add(client_id)
+        return True
+
     def cast_promo_vote(
         self,
         client_id: str,
@@ -189,6 +206,7 @@ class GameManager:
         piece: PromoPiece,
         can_vote: bool = True,
         now_ms: int | None = None,
+        ip_hash: str | None = None,
     ) -> bool:
         """Allow waiting team to vote in advance for their next pawn promotion piece."""
         if self.phase != "VOTING" or not can_vote:
@@ -205,6 +223,8 @@ class GameManager:
             return False
         ts = self._now_ms() if now_ms is None else now_ms
         if self._is_rate_limited(client_id, ts):
+            return False
+        if not self._allow_ip_turn_vote(client_id, ip_hash):
             return False
         self._promo_votes[client_id] = piece
         self.votes_dirty = True
@@ -235,6 +255,7 @@ class GameManager:
         uci: str,
         can_vote: bool = True,
         now_ms: int | None = None,
+        ip_hash: str | None = None,
     ) -> bool:
         """Record or update a client's active vote. Returns True if state changed."""
         if self.phase != "VOTING":
@@ -262,6 +283,8 @@ class GameManager:
 
         ts = self._now_ms() if now_ms is None else now_ms
         if self._is_rate_limited(client_id, ts):
+            return False
+        if not self._allow_ip_turn_vote(client_id, ip_hash):
             return False
 
         san = self.board.san(move)
@@ -542,6 +565,7 @@ class GameManager:
         # Clear turn votes & promo poll before next turn or cooldown.
         self._votes.clear()
         self._promo_votes.clear()
+        self._turn_voter_ids_by_ip.clear()
         self.default_promotion = next_default_promo
         self._vote_timestamps.clear()
         self.votes_dirty = False
@@ -591,6 +615,7 @@ class GameManager:
 
         self._votes.clear()
         self._promo_votes.clear()
+        self._turn_voter_ids_by_ip.clear()
         self.default_promotion = "q"
         self._vote_timestamps.clear()
         self._ticker.clear()

@@ -60,10 +60,37 @@ docker compose up --build
 - Frontend served on `http://localhost:5173` via `nginx` (with SPA fallback and `/ws`, `/api/`, `/health` reverse proxy).
 - Backend runs on `http://localhost:8000` with persistent volume `/app/data`.
 
-## Production Notes (Cloudflare)
+## Production Notes (Cloudflare Pages + Oracle VM Tunnel)
 
-- Put the app behind Cloudflare so `CF-IPCountry` and `CF-Connecting-IP` are forwarded cleanly through `frontend/nginx.conf`.
-- Leave `VITE_WS_URL` empty for same-origin `/ws` behind nginx, or set an explicit `wss://` URL if hosted separately.
-- Replace `og:image` and `twitter:image` in `frontend/index.html` with absolute `https://` URLs pointing to your deployed `og-card.png`.
-- Set `ALLOW_COUNTRY_OVERRIDE=false`, `ALLOW_DEV_TOOLS=false`, and `VITE_ALLOW_DEV_TOOLS=false`.
-- Set `ALLOWED_ORIGINS` to your exact frontend domain.
+Use split single-level subdomains:
+- Frontend (Cloudflare Pages): `https://demochessy.akshayshet.in` with `VITE_WS_URL=wss://demochessy-api.akshayshet.in/ws`, `VITE_ALLOW_DEV_TOOLS=false`, and your Turnstile site key.
+- Backend (Oracle ARM VM via Cloudflare Tunnel): `https://demochessy-api.akshayshet.in` → `backend:8000` (no published ports).
+
+```bash
+# Deploy production backend + pinned cloudflared tunnel (no frontend container, no open ports)
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Production startup fails closed unless `SESSION_SECRET` (≥ 32 chars), non-test `TURNSTILE_SECRET_KEY`, explicit `ALLOWED_ORIGINS`, `ALLOW_DEV_TOOLS=false`, and `ALLOW_COUNTRY_OVERRIDE=false` are set.
+
+### Backup & Rollback
+
+```bash
+# Back up persistent match state on the VM (keeps latest 14 snapshots in ./backups/)
+chmod +x scripts/backup_state.sh
+./scripts/backup_state.sh
+
+# Copy backups off the VM to your local computer
+mkdir -p ./demochessy-backups
+scp ubuntu@<VM_IP>:/opt/demochessy/backups/state-*.json ./demochessy-backups/
+
+# Upload a backup back to the VM (if needed) and restore it
+scp ./demochessy-backups/state-<timestamp>.json ubuntu@<VM_IP>:/opt/demochessy/backups/
+docker compose -f docker-compose.prod.yml stop backend
+docker compose -f docker-compose.prod.yml cp ./backups/state-<timestamp>.json backend:/app/data/state.json
+docker compose -f docker-compose.prod.yml start backend
+
+# Roll back to a previous commit and rebuild
+git checkout <previous-good-commit>
+docker compose -f docker-compose.prod.yml up -d --build
+```

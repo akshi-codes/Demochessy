@@ -234,15 +234,17 @@ def resolve_country(
     headers: Mapping[str, str],
     query_country: str | None = None,
     allow_override: bool = False,
+    cf_only: bool = False,
 ) -> str:
-    """Resolve visitor country code in documented priority order."""
+    """Resolve visitor country code; when cf_only=True, trust only CF-IPCountry."""
     if allow_override and query_country:
         normalized = normalize_country_code(query_country)
         if normalized != UNKNOWN_COUNTRY:
             return normalized
 
     lowered = {k.lower(): v for k, v in headers.items()}
-    for header_name in _HEADER_PRIORITY:
+    header_names = ("cf-ipcountry",) if cf_only else _HEADER_PRIORITY
+    for header_name in header_names:
         value = lowered.get(header_name)
         if value:
             normalized = normalize_country_code(value)

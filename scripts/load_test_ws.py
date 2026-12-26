@@ -40,6 +40,7 @@ async def _client_worker(
     metrics: LoadMetrics,
     sem: asyncio.Semaphore,
     is_probe: bool,
+    token: str | None = None,
 ) -> None:
     country = _COUNTRIES[idx % len(_COUNTRIES)]
     client_id = f"load-{idx:04d}-test"
@@ -57,6 +58,8 @@ async def _client_worker(
         metrics.connect_times_ms.append((time.perf_counter() - t0) * 1000)
 
     try:
+        if token:
+            await ws.send(json.dumps({"type": "auth", "token": token}))
         raw_sync = await asyncio.wait_for(ws.recv(), timeout=10)
         sync = json.loads(raw_sync)
         if sync.get("type") != "state_sync":
@@ -127,12 +130,24 @@ async def _client_worker(
             pass
 
 
+def _percentile(samples: list[float], pct: float) -> float:
+    if not samples:
+        return 0.0
+    ordered = sorted(samples)
+    rank = (len(ordered) - 1) * (pct / 100.0)
+    lo = int(rank)
+    hi = min(lo + 1, len(ordered) - 1)
+    frac = rank - lo
+    return ordered[lo] + (ordered[hi] - ordered[lo]) * frac
+
+
 async def run_load_test(
     http_url: str,
     ws_url: str,
     clients: int,
     duration_s: float,
     voters: int,
+    token: str | None = None,
 ) -> None:
     health = json.loads(urllib.request.urlopen(f"{http_url}/health", timeout=5).read())
     print(f"[start] health={health}")
@@ -153,6 +168,7 @@ async def run_load_test(
                 metrics=metrics,
                 sem=sem,
                 is_probe=(i < 10),
+                token=token,
             )
         )
         for i in range(clients)
@@ -173,13 +189,11 @@ async def run_load_test(
     start_gate.set()
     await asyncio.gather(*tasks)
 
-    p95_conn = (
-        statistics.quantiles(metrics.connect_times_ms, n=20)[18]
-        if len(metrics.connect_times_ms) >= 20
-        else (max(metrics.connect_times_ms) if metrics.connect_times_ms else 0.0)
-    )
-    max_gap = max(metrics.tick_gaps_ms) if metrics.tick_gaps_ms else 0.0
+    p95_conn = _percentile(metrics.connect_times_ms, 95)
     avg_gap = statistics.mean(metrics.tick_gaps_ms) if metrics.tick_gaps_ms else 0.0
+    p95_gap = _percentile(metrics.tick_gaps_ms, 95)
+    p99_gap = _percentile(metrics.tick_gaps_ms, 99)
+    max_gap = max(metrics.tick_gaps_ms) if metrics.tick_gaps_ms else 0.0
 
     print(
         f"[summary] clients={clients} connected={metrics.connected} "
@@ -187,7 +201,9 @@ async def run_load_test(
     )
     print(
         f"[latency] connect_p95={p95_conn:.1f}ms "
-        f"probe_tick_avg={avg_gap:.1f}ms probe_tick_max={max_gap:.1f}ms"
+        f"tick_avg={avg_gap:.1f}ms tick_p95={p95_gap:.1f}ms "
+        f"tick_p99={p99_gap:.1f}ms tick_max={max_gap:.1f}ms "
+        f"tick_samples={len(metrics.tick_gaps_ms)}"
     )
     print(
         f"[events] ticks={metrics.ticks_received} moves={metrics.moves_received} "
@@ -210,8 +226,18 @@ def main() -> None:
     parser.add_argument("--clients", type=int, default=1000)
     parser.add_argument("--duration", type=float, default=10.0)
     parser.add_argument("--voters", type=int, default=120)
+    parser.add_argument("--token", default=None, help="Optional session token sent as first auth frame")
     args = parser.parse_args()
-    asyncio.run(run_load_test(args.http.rstrip("/"), args.ws, args.clients, args.duration, args.voters))
+    asyncio.run(
+        run_load_test(
+            args.http.rstrip("/"),
+            args.ws,
+            args.clients,
+            args.duration,
+            args.voters,
+            token=args.token,
+        )
+    )
 
 
 if __name__ == "__main__":

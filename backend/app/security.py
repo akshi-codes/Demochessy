@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import time
 from collections import deque
@@ -10,6 +11,22 @@ from collections import deque
 import httpx
 
 _TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+
+def normalize_ip_bucket(raw_ip: str) -> str:
+    """Group IPv6 addresses by /64 prefix; unwrap IPv4-mapped IPv6; keep IPv4 exact."""
+    cleaned = raw_ip.strip()
+    if not cleaned or cleaned == "unknown":
+        return "unknown"
+    try:
+        addr = ipaddress.ip_address(cleaned)
+    except ValueError:
+        return "unknown"
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -65,8 +82,10 @@ async def verify_turnstile_token(
     secret_key: str,
     token: str,
     remote_ip: str | None = None,
+    expected_hostname: str = "",
+    expected_action: str = "",
 ) -> bool:
-    """Verify a Cloudflare Turnstile response token via siteverify."""
+    """Verify Cloudflare Turnstile token including optional hostname and action checks."""
     if not secret_key or not token or len(token) > 4096:
         return False
     form: dict[str, str] = {"secret": secret_key, "response": token}
@@ -79,11 +98,21 @@ async def verify_turnstile_token(
             body = resp.json()
     except (httpx.HTTPError, ValueError):
         return False
-    return bool(body.get("success") is True)
+    if body.get("success") is not True:
+        return False
+    if expected_hostname:
+        actual_host = str(body.get("hostname", "")).strip().lower()
+        if actual_host != expected_hostname.strip().lower():
+            return False
+    if expected_action:
+        actual_action = str(body.get("action", "")).strip()
+        if actual_action != expected_action.strip():
+            return False
+    return True
 
 
 class SlidingWindowLimiter:
-    """Simple in-memory per-key sliding-window rate limiter (e.g., per minute)."""
+    """Simple in-memory per-key sliding-window rate limiter."""
 
     def __init__(self, limit: int, window_s: float = 60.0) -> None:
         self.limit = max(1, limit)
@@ -102,7 +131,6 @@ class SlidingWindowLimiter:
         if len(bucket) >= self.limit:
             return False
         bucket.append(now)
-        # Keep memory bounded if many one-off IPs pass through.
         if len(self._hits) > 10_000:
             stale = [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]
             for k in stale:

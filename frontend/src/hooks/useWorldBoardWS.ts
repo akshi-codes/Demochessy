@@ -98,6 +98,18 @@ async function getTurnstileChallengeToken(siteKey: string): Promise<string> {
   });
 }
 
+function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_WS_URL?.trim();
+  if (!configured) return '';
+  try {
+    const parsed = new URL(configured, window.location.href);
+    const httpProto = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+    return `${httpProto}//${parsed.host}`;
+  } catch {
+    return '';
+  }
+}
+
 async function ensureSessionToken(clientId: string): Promise<string | null> {
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
   if (!siteKey) return null;
@@ -115,11 +127,16 @@ async function ensureSessionToken(clientId: string): Promise<string | null> {
   }
 
   const cfToken = await getTurnstileChallengeToken(siteKey);
-  const res = await fetch('/api/session', {
+  const res = await fetch(`${getApiBaseUrl()}/api/session`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ turnstile_token: cfToken, client_id: clientId }),
   });
+  if (res.status === 429) {
+    const err = new Error('RATE_LIMITED');
+    err.name = 'SessionRateLimitError';
+    throw err;
+  }
   if (!res.ok) throw new Error(`Session failed: ${res.status}`);
   const data = (await res.json()) as { token: string; expires_in: number };
   try {
@@ -174,7 +191,6 @@ export function readInitialCountryOverride(): string | null {
 function buildWsUrl(
   clientId: string,
   countryOverride: string | null,
-  sessionToken: string | null,
 ): string {
   const configured = import.meta.env.VITE_WS_URL?.trim();
   let base: string;
@@ -189,15 +205,13 @@ function buildWsUrl(
   if (countryOverride) {
     url.searchParams.set('country', countryOverride);
   }
-  if (sessionToken) {
-    url.searchParams.set('token', sessionToken);
-  }
   return url.toString();
 }
 
 const INITIAL_STATE: WorldBoardState = {
   connected: false,
   reconnecting: false,
+  connectionNotice: null,
   gameId: 'WB-001',
   phase: 'VOTING',
   ply: 0,
@@ -253,6 +267,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
   const flashTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
   const intentionalCloseRef = useRef<boolean>(false);
+  const roomFullRef = useRef<boolean>(false);
   const latestPlyRef = useRef<number>(0);
 
   const clearTimers = useCallback(() => {
@@ -266,6 +281,8 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
     const clientNow = Date.now();
     switch (msg.type) {
       case 'state_sync': {
+        reconnectAttemptRef.current = 0;
+        roomFullRef.current = false;
         const offset = msg.server_now_ms - clientNow;
         latestPlyRef.current = msg.ply;
         if (msg.you.current_vote) {
@@ -281,6 +298,7 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           ...prev,
           connected: true,
           reconnecting: false,
+          connectionNotice: null,
           gameId: msg.game_id,
           phase: msg.phase,
           ply: msg.ply,
@@ -500,6 +518,17 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         }));
         break;
       }
+
+      case 'room_full': {
+        roomFullRef.current = true;
+        setState((prev) => ({
+          ...prev,
+          connected: false,
+          reconnecting: true,
+          connectionNotice: msg.message || 'The room is full, please try again shortly',
+        }));
+        break;
+      }
     }
   }, []);
 
@@ -512,23 +541,33 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         let sessionToken: string | null = null;
         try {
           sessionToken = await ensureSessionToken(clientIdRef.current);
-        } catch {
+        } catch (err) {
           if (intentionalCloseRef.current) return;
-          setState((prev) => ({ ...prev, connected: false, reconnecting: true }));
-          const jitter = Math.floor(Math.random() * 500);
-          const delay = Math.min(8000, 500 * 2 ** reconnectAttemptRef.current) + jitter;
+          const isRateLimited = err instanceof Error && err.name === 'SessionRateLimitError';
+          setState((prev) => ({
+            ...prev,
+            connected: false,
+            reconnecting: true,
+            connectionNotice: isRateLimited ? 'Busy, retrying…' : prev.connectionNotice,
+          }));
+          const jitter = Math.floor(Math.random() * 800);
+          const delay = isRateLimited
+            ? Math.min(15_000, 1500 * 2 ** reconnectAttemptRef.current) + jitter
+            : Math.min(8000, 500 * 2 ** reconnectAttemptRef.current) + jitter;
           reconnectAttemptRef.current += 1;
           reconnectTimerRef.current = window.setTimeout(connect, delay);
           return;
         }
         if (intentionalCloseRef.current) return;
-        const url = buildWsUrl(clientIdRef.current, countryOverride, sessionToken);
+        const url = buildWsUrl(clientIdRef.current, countryOverride);
         const ws = new WebSocket(url);
         wsRef.current = ws;
 
         ws.onopen = () => {
-          reconnectAttemptRef.current = 0;
-          setState((prev) => ({ ...prev, connected: true, reconnecting: false }));
+          if (sessionToken) {
+            // Send HMAC session token as the first frame so it never appears in URLs/logs.
+            ws.send(JSON.stringify({ type: 'auth', token: sessionToken }));
+          }
         };
 
         ws.onmessage = (event) => {
@@ -543,9 +582,12 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
         };
 
         ws.onclose = (event) => {
-          if (wsRef.current === ws) {
-            wsRef.current = null;
+          // Ignore close events from superseded sockets so they never wipe current notices.
+          if (wsRef.current !== ws) {
+            return;
           }
+          wsRef.current = null;
+
           // Clear expired/rejected session token so next reconnect refreshes it.
           if (event.code === 1008) {
             try {
@@ -554,12 +596,23 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
               // Ignore.
             }
           }
-          setState((prev) => ({ ...prev, connected: false }));
+          const isRoomFull = event.code === 1013 || roomFullRef.current;
+          roomFullRef.current = false;
           if (intentionalCloseRef.current) return;
-          setState((prev) => ({ ...prev, reconnecting: true }));
-          // Exponential backoff + randomized jitter prevents thundering-herd reconnect spikes.
-          const jitter = Math.floor(Math.random() * 500);
-          const delay = Math.min(8000, 400 * 2 ** reconnectAttemptRef.current) + jitter;
+
+          setState((prev) => ({
+            ...prev,
+            connected: false,
+            reconnecting: true,
+            connectionNotice: isRoomFull
+              ? 'The room is full, please try again shortly'
+              : null,
+          }));
+          // Retry slowly with jitter when room is full (1013); otherwise standard backoff with jitter.
+          const jitter = Math.floor(Math.random() * (isRoomFull ? 2000 : 500));
+          const delay = isRoomFull
+            ? Math.min(30_000, 4000 * 2 ** reconnectAttemptRef.current) + jitter
+            : Math.min(8000, 400 * 2 ** reconnectAttemptRef.current) + jitter;
           reconnectAttemptRef.current += 1;
           reconnectTimerRef.current = window.setTimeout(connect, delay);
         };

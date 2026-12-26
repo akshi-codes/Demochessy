@@ -106,6 +106,7 @@ export default function App() {
               inCheck={state.inCheck}
               remainingMs={remainingMs}
               turnDurationMs={state.turnDurationMs}
+              connectionNotice={!state.connected ? state.connectionNotice : null}
               onCastVote={castVote}
             />
           </div>

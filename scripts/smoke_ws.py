@@ -23,7 +23,7 @@ async def _recv_until(ws, target_type: str, timeout_s: float = 15.0) -> dict:
             return msg
 
 
-async def run_smoke(http_url: str, ws_url: str) -> None:
+async def run_smoke(http_url: str, ws_url: str, token: str | None = None) -> None:
     health = json.loads(urllib.request.urlopen(f"{http_url}/health", timeout=5).read())
     assert health["status"] == "ok", f"Unexpected health: {health}"
     champion = health["champion"]
@@ -36,6 +36,9 @@ async def run_smoke(http_url: str, ws_url: str) -> None:
         websockets.connect(f"{ws_url}?client_id=smoke-world-1&country={world_a}") as ws_w1,
         websockets.connect(f"{ws_url}?client_id=smoke-world-2&country={world_b}") as ws_w2,
     ):
+        if token:
+            auth_frame = json.dumps({"type": "auth", "token": token})
+            await asyncio.gather(ws_c.send(auth_frame), ws_w1.send(auth_frame), ws_w2.send(auth_frame))
         sync_c = json.loads(await ws_c.recv())
         sync_w1 = json.loads(await ws_w1.recv())
         sync_w2 = json.loads(await ws_w2.recv())
@@ -109,8 +112,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Smoke-test a running WorldBoard WebSocket server.")
     parser.add_argument("--http", default="http://127.0.0.1:8000", help="Base HTTP URL")
     parser.add_argument("--ws", default="ws://127.0.0.1:8000/ws", help="WebSocket URL")
+    parser.add_argument("--token", default=None, help="Optional session token sent as first auth frame")
     args = parser.parse_args()
-    asyncio.run(run_smoke(args.http.rstrip("/"), args.ws))
+    asyncio.run(run_smoke(args.http.rstrip("/"), args.ws, token=args.token))
 
 
 if __name__ == "__main__":
