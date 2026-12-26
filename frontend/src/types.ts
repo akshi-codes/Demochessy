@@ -212,13 +212,19 @@ export interface PongMessage {
   server_now_ms: number;
 }
 
+export interface RoomFullMessage {
+  type: 'room_full';
+  message: string;
+}
+
 export type ServerMessage =
   | StateSyncMessage
   | VoteTickMessage
   | MoveExecutedMessage
   | GameOverMessage
   | MatchStartedMessage
-  | PongMessage;
+  | PongMessage
+  | RoomFullMessage;
 
 export interface FlashArrow {
   uci: string;
@@ -229,6 +235,7 @@ export interface FlashArrow {
 export interface WorldBoardState {
   connected: boolean;
   reconnecting: boolean;
+  connectionNotice: string | null;
   gameId: string;
   phase: Phase;
   ply: number;

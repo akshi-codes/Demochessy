@@ -60,7 +60,7 @@ class WsHub:
         self,
         max_clients_per_ip: int = 50,
         max_sockets_per_client: int = 5,
-        max_sockets_per_ip: int = 60,
+        max_sockets_per_ip: int = 200,
         max_total_connections: int = 1500,
         send_timeout_s: float = 1.0,
     ) -> None:

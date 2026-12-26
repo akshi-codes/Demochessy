@@ -76,16 +76,21 @@ Production startup fails closed unless `SESSION_SECRET` (≥ 32 chars), non-test
 ### Backup & Rollback
 
 ```bash
-# Back up persistent match state (keeps latest 14 snapshots in ./backups/)
+# Back up persistent match state on the VM (keeps latest 14 snapshots in ./backups/)
 chmod +x scripts/backup_state.sh
 ./scripts/backup_state.sh
+
+# Copy backups off the VM to your local computer
+mkdir -p ./demochessy-backups
+scp ubuntu@<VM_IP>:/opt/demochessy/backups/state-*.json ./demochessy-backups/
+
+# Upload a backup back to the VM (if needed) and restore it
+scp ./demochessy-backups/state-<timestamp>.json ubuntu@<VM_IP>:/opt/demochessy/backups/
+docker compose -f docker-compose.prod.yml stop backend
+docker compose -f docker-compose.prod.yml cp ./backups/state-<timestamp>.json backend:/app/data/state.json
+docker compose -f docker-compose.prod.yml start backend
 
 # Roll back to a previous commit and rebuild
 git checkout <previous-good-commit>
 docker compose -f docker-compose.prod.yml up -d --build
-
-# Restore state.json if needed
-docker compose -f docker-compose.prod.yml stop backend
-docker compose -f docker-compose.prod.yml cp ./backups/state-<timestamp>.json backend:/app/data/state.json
-docker compose -f docker-compose.prod.yml start backend
 ```

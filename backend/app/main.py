@@ -281,9 +281,14 @@ def create_app(
         raw_ip = extract_client_ip(websocket, cf_only=cfg.trust_cf_headers_only)
         tentative_client_id = _normalize_client_id(client_id)
 
-        # Check global + per-IP caps before accepting the socket.
+        # Check global capacity; accept first, send room_full notice, then close 1013 so browsers always see both.
         if not hub.can_accept_connection():
-            await websocket.close(code=1013)
+            await websocket.accept()
+            with contextlib.suppress(Exception):
+                await websocket.send_text(
+                    '{"type":"room_full","message":"The room is full, please try again shortly"}'
+                )
+            await websocket.close(code=1013, reason="room_full")
             return
         ip_hash_pre = hub.hash_ip(raw_ip)
         if hub.sockets_for_ip(ip_hash_pre) + pending_by_ip.get(ip_hash_pre, 0) >= cfg.max_sockets_per_ip:

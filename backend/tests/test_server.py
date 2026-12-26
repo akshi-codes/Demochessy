@@ -33,7 +33,7 @@ def make_app(
     trust_cf_headers_only: bool = False,
     max_clients_per_ip: int = 50,
     max_sockets_per_client: int = 5,
-    max_sockets_per_ip: int = 60,
+    max_sockets_per_ip: int = 200,
     max_total_connections: int = 1500,
     ws_max_size: int = 4096,
     ws_frame_rate_limit_per_sec: int = 20,
@@ -218,12 +218,14 @@ def test_prod_disables_docs_and_enforces_max_total_connections(tmp_path: Path) -
 
         with client.websocket_connect("/ws?client_id=cap-client-01&country=IN") as ws1:
             assert ws1.receive_json()["type"] == "state_sync"
-            try:
-                with client.websocket_connect("/ws?client_id=cap-client-02&country=US") as ws2:
+            # Server accepts first, sends room_full notice, then closes 1013 so browsers always see both.
+            with client.websocket_connect("/ws?client_id=cap-client-02&country=US") as ws2:
+                notice = ws2.receive_json()
+                assert notice["type"] == "room_full"
+                assert "full" in notice["message"].lower()
+                with pytest.raises(WebSocketDisconnect) as exc_info:
                     ws2.receive_json()
-                raise AssertionError("Expected 2nd connection to be rejected with 1013.")
-            except WebSocketDisconnect as exc:
-                assert exc.code == 1013
+                assert exc_info.value.code == 1013
 
 
 def test_turnstile_session_gate_and_first_message_auth(tmp_path: Path, caplog) -> None:
@@ -392,6 +394,9 @@ def test_safe_startup_defaults_and_production_validation(monkeypatch) -> None:
     assert defaults.allow_dev_tools is False
     assert defaults.allow_country_override is False
     assert defaults.trust_cf_headers_only is True
+    assert defaults.max_clients_per_ip == 50
+    assert defaults.max_sockets_per_ip == 200
+    assert defaults.session_rate_limit_per_min == 120
 
     with pytest.raises(RuntimeError, match="SESSION_SECRET"):
         validate_startup_settings(defaults)

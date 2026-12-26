@@ -26,6 +26,7 @@ interface LiveBoardProps {
   inCheck: boolean;
   remainingMs: number;
   turnDurationMs: number;
+  connectionNotice?: string | null;
   onCastVote: (uci: string) => void;
 }
 
@@ -44,6 +45,7 @@ export function LiveBoard({
   inCheck,
   remainingMs,
   turnDurationMs,
+  connectionNotice,
   onCastVote,
 }: LiveBoardProps) {
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
@@ -376,6 +378,19 @@ export function LiveBoard({
             aria-hidden="true"
             className="absolute inset-0 pointer-events-none rounded-b-xl ring-[4px] ring-inset ring-urgent animate-pulse-urgent z-10"
           />
+        )}
+
+        {/* Full-width notice strip across ranks 4 and 5 (exact middle 25% of board) */}
+        {connectionNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-x-0 top-[37.5%] h-[25%] z-20 flex items-center justify-center px-4 bg-obsidian/90 backdrop-blur-sm border-y border-amber-400/50 text-center pointer-events-none"
+          >
+            <span className="text-sm sm:text-base font-semibold text-amber-200 tracking-tight">
+              {connectionNotice}
+            </span>
+          </div>
         )}
       </div>
 

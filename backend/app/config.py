@@ -57,7 +57,7 @@ class Settings:
     allowed_origins: tuple[str, ...] = ("https://demochessy.akshayshet.in",)
     max_clients_per_ip: int = 50
     max_sockets_per_client: int = 5
-    max_sockets_per_ip: int = 60
+    max_sockets_per_ip: int = 200
     max_total_connections: int = 1500
     ws_send_timeout_s: float = 1.0
     ws_auth_timeout_s: float = 5.0
@@ -65,7 +65,7 @@ class Settings:
     ws_frame_rate_limit_per_sec: int = 20
     bot_timeout_s: float = 1.2
     vote_rate_limit_per_sec: int = 5
-    session_rate_limit_per_min: int = 30
+    session_rate_limit_per_min: int = 120
     turnstile_secret_key: str = ""
     turnstile_expected_hostname: str = ""
     turnstile_expected_action: str = ""
@@ -146,7 +146,7 @@ def load_settings() -> Settings:
         allowed_origins=_parse_origins(os.getenv("ALLOWED_ORIGINS"), default_origins),
         max_clients_per_ip=_parse_int(os.getenv("MAX_CLIENTS_PER_IP"), 50, minimum=1),
         max_sockets_per_client=_parse_int(os.getenv("MAX_SOCKETS_PER_CLIENT"), 5, minimum=1),
-        max_sockets_per_ip=_parse_int(os.getenv("MAX_SOCKETS_PER_IP"), 60, minimum=1),
+        max_sockets_per_ip=_parse_int(os.getenv("MAX_SOCKETS_PER_IP"), 200, minimum=1),
         max_total_connections=_parse_int(os.getenv("MAX_TOTAL_CONNECTIONS"), 1500, minimum=1),
         ws_send_timeout_s=_parse_float(os.getenv("WS_SEND_TIMEOUT_S"), 1.0, minimum=0.1),
         ws_auth_timeout_s=_parse_float(os.getenv("WS_AUTH_TIMEOUT_S"), 5.0, minimum=0.5),
@@ -154,7 +154,7 @@ def load_settings() -> Settings:
         ws_frame_rate_limit_per_sec=_parse_int(os.getenv("WS_FRAME_RATE_LIMIT_PER_SEC"), 20, minimum=1),
         bot_timeout_s=_parse_float(os.getenv("BOT_TIMEOUT_S"), 1.2, minimum=0.2),
         vote_rate_limit_per_sec=_parse_int(os.getenv("VOTE_RATE_LIMIT_PER_SEC"), 5, minimum=1),
-        session_rate_limit_per_min=_parse_int(os.getenv("SESSION_RATE_LIMIT_PER_MIN"), 30, minimum=1),
+        session_rate_limit_per_min=_parse_int(os.getenv("SESSION_RATE_LIMIT_PER_MIN"), 120, minimum=1),
         turnstile_secret_key=os.getenv("TURNSTILE_SECRET_KEY", "").strip(),
         turnstile_expected_hostname=os.getenv("TURNSTILE_EXPECTED_HOSTNAME", "").strip(),
         turnstile_expected_action=os.getenv("TURNSTILE_EXPECTED_ACTION", "").strip(),

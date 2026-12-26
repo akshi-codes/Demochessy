@@ -139,9 +139,9 @@ export function HeaderHUD({
               <span className="hidden xs:inline">live</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-slate-400 font-mono">
-              <WifiOff className="w-3 h-3" />
-              {reconnecting ? 'reconnecting' : 'offline'}
+            <span className="inline-flex items-center gap-1 text-slate-400 font-mono truncate">
+              <WifiOff className="w-3 h-3 shrink-0" />
+              <span>{reconnecting ? 'reconnecting' : 'offline'}</span>
             </span>
           )}
 
