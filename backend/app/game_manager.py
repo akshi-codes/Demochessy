@@ -381,10 +381,11 @@ class GameManager:
 
         if winner == "CHAMPION":
             new_series.champion_defenses += 1
-            next_reign += 1
-            next_best = max(next_best, next_reign)
-            new_titles[next_champ_code] = new_titles.get(next_champ_code, 0) + 1
+            # Only credit human-voted Champion wins (ignore bot-only Auto-Pilot victories).
             if self._champion_winning_votes > 0:
+                next_reign += 1
+                next_best = max(next_best, next_reign)
+                new_titles[next_champ_code] = new_titles.get(next_champ_code, 0) + 1
                 mvp = MvpCountry(
                     code=next_champ_code,
                     name=country_name(next_champ_code),

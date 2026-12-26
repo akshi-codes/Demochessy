@@ -1,4 +1,4 @@
-import { ArrowUpDown, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { ArrowUpDown, Users, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 import type { ChampionInfo, ClientInfo, OnlineCounts, Phase, Team } from '../types';
 import { formatGameLabel } from '../utils/evalFormat';
 import { BrandWordmark } from './BrandWordmark';
@@ -76,7 +76,14 @@ export function HeaderHUD({
           >
             <CountryFlag code={champion.code} label={champion.name} className="w-4 h-3 rounded-[2px]" />
             <span className="hidden sm:inline truncate max-w-[92px]">{champion.name}</span>
-            <span className="font-mono text-[11px] text-champion">{onlineCounts.CHAMPION}</span>
+            <span
+              className="inline-flex items-center gap-0.5 font-mono text-[11px] text-champion"
+              title="Players online"
+              aria-label={`${onlineCounts.CHAMPION} players online`}
+            >
+              <Users className="w-3 h-3 opacity-70" aria-hidden="true" />
+              {onlineCounts.CHAMPION}
+            </span>
             {champion.reign_wins > 0 && (
               <span className="hidden sm:inline font-mono text-[10px] text-champion-crown">
                 {champion.reign_wins}W
@@ -95,7 +102,14 @@ export function HeaderHUD({
           >
             <EarthIcon className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">World</span>
-            <span className="font-mono text-[11px] text-world">{onlineCounts.WORLD}</span>
+            <span
+              className="inline-flex items-center gap-0.5 font-mono text-[11px] text-world"
+              title="Players online"
+              aria-label={`${onlineCounts.WORLD} players online`}
+            >
+              <Users className="w-3 h-3 opacity-70" aria-hidden="true" />
+              {onlineCounts.WORLD}
+            </span>
           </div>
         </div>
 

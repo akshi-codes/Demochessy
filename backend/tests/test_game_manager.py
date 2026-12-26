@@ -522,3 +522,20 @@ def test_per_turn_ip_vote_cap_persists_across_disconnect_and_promo_and_ip_switch
     assert gm.cast_vote("m1", "US", ply=2, uci="h5h4", ip_hash="ipM")
     assert gm.cast_promo_vote("p1", "IN", "n", ip_hash="ipM")
     assert not gm.cast_promo_vote("p2", "IN", "r", ip_hash="ipM")
+
+
+def test_champion_autopilot_only_win_does_not_pad_reign_or_leaderboard(tmp_path: Path) -> None:
+    gm, _ = make_manager(tmp_path, champion="IN")
+    gm.board = chess.Board("6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1")
+    gm.eval_score = evaluate_board(gm.board)
+    res = gm.execute_turn(fallback_move=chess.Move.from_uci("e1e8"))
+    assert res.move_executed.was_bot_fallback is True
+    assert res.game_over is not None
+    receipt = res.game_over.receipt
+    assert receipt.winner == "CHAMPION"
+    assert receipt.termination == "CHECKMATE"
+    assert receipt.next_champion.code == "IN"
+    assert receipt.next_champion.reign_wins == 0
+    assert receipt.next_champion.best_reign == 0
+    assert receipt.mvp_country is None
+    assert gm.get_leaderboard(limit=3) == []
