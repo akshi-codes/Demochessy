@@ -474,3 +474,51 @@ def test_un_country_never_wins_crown_and_biggest_blunder_in_receipt(tmp_path: Pa
     assert receipt.biggest_blunder.san == "g4??"
     assert receipt.biggest_blunder.team == "CHAMPION"
     assert receipt.biggest_blunder.move_number == 2
+
+
+def test_per_turn_ip_vote_cap_persists_across_disconnect_and_promo_and_ip_switch(
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        app_env="test",
+        turn_seconds=10.0,
+        cooldown_seconds=15.0,
+        max_plies=240,
+        initial_champion_country="IN",
+        max_clients_per_ip=2,
+        data_dir=tmp_path,
+    )
+    store = StateStore(tmp_path, initial_champion_country="IN")
+    gm = GameManager(settings=settings, store=store, now_ms=FakeClock(), rng=random.Random(1))
+
+    # First two distinct client_ids from ipA succeed (move votes).
+    assert gm.cast_vote("c1", "IN", ply=0, uci="e2e4", ip_hash="ipA")
+    assert gm.cast_vote("c2", "IN", ply=0, uci="d2d4", ip_hash="ipA")
+    # Third distinct client_id from ipA is rejected even if c1/c2 already disconnected.
+    assert not gm.cast_vote("c3", "IN", ply=0, uci="c2c4", ip_hash="ipA")
+    # c1 switching to ipB can change its own vote, still only 1 active vote for c1.
+    assert gm.cast_vote("c1", "IN", ply=0, uci="g1f3", ip_hash="ipB")
+    assert sum(c.count for c in gm.get_candidates()) == 2
+    # And ipA's slot for c1 is NOT freed — c3 is still rejected!
+    assert not gm.cast_vote("c3", "IN", ply=0, uci="c2c4", ip_hash="ipA")
+
+    # Cap resets on turn rollover.
+    gm.execute_turn()
+    assert gm.cast_vote("c3", "US", ply=1, uci="e7e5", ip_hash="ipA")
+
+    # Cap applies to promotion votes too (CHAMPION has pawn on a7, WORLD to move).
+    gm.board = chess.Board("4k3/P7/8/7p/8/8/8/4K3 b - - 0 1")
+    gm.ply = 2
+    gm._votes.clear()
+    gm._promo_votes.clear()
+    gm._turn_voter_ids_by_ip.clear()
+    assert gm.cast_promo_vote("p1", "IN", "n", ip_hash="ipP")
+    assert gm.cast_promo_vote("p2", "IN", "r", ip_hash="ipP")
+    assert not gm.cast_promo_vote("p3", "IN", "b", ip_hash="ipP")
+    # Mix of move vote + promo vote shares the same per-IP turn budget.
+    gm._votes.clear()
+    gm._promo_votes.clear()
+    gm._turn_voter_ids_by_ip.clear()
+    assert gm.cast_vote("m1", "US", ply=2, uci="h5h4", ip_hash="ipM")
+    assert gm.cast_promo_vote("p1", "IN", "n", ip_hash="ipM")
+    assert not gm.cast_promo_vote("p2", "IN", "r", ip_hash="ipM")

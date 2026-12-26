@@ -98,6 +98,18 @@ async function getTurnstileChallengeToken(siteKey: string): Promise<string> {
   });
 }
 
+function getApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_WS_URL?.trim();
+  if (!configured) return '';
+  try {
+    const parsed = new URL(configured, window.location.href);
+    const httpProto = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+    return `${httpProto}//${parsed.host}`;
+  } catch {
+    return '';
+  }
+}
+
 async function ensureSessionToken(clientId: string): Promise<string | null> {
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
   if (!siteKey) return null;
@@ -115,7 +127,7 @@ async function ensureSessionToken(clientId: string): Promise<string | null> {
   }
 
   const cfToken = await getTurnstileChallengeToken(siteKey);
-  const res = await fetch('/api/session', {
+  const res = await fetch(`${getApiBaseUrl()}/api/session`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ turnstile_token: cfToken, client_id: clientId }),
@@ -174,7 +186,6 @@ export function readInitialCountryOverride(): string | null {
 function buildWsUrl(
   clientId: string,
   countryOverride: string | null,
-  sessionToken: string | null,
 ): string {
   const configured = import.meta.env.VITE_WS_URL?.trim();
   let base: string;
@@ -188,9 +199,6 @@ function buildWsUrl(
   url.searchParams.set('client_id', clientId);
   if (countryOverride) {
     url.searchParams.set('country', countryOverride);
-  }
-  if (sessionToken) {
-    url.searchParams.set('token', sessionToken);
   }
   return url.toString();
 }
@@ -522,13 +530,16 @@ export function useWorldBoardWS(): UseWorldBoardWSResult {
           return;
         }
         if (intentionalCloseRef.current) return;
-        const url = buildWsUrl(clientIdRef.current, countryOverride, sessionToken);
+        const url = buildWsUrl(clientIdRef.current, countryOverride);
         const ws = new WebSocket(url);
         wsRef.current = ws;
 
         ws.onopen = () => {
           reconnectAttemptRef.current = 0;
-          setState((prev) => ({ ...prev, connected: true, reconnecting: false }));
+          if (sessionToken) {
+            // Send HMAC session token as the first frame so it never appears in URLs/logs.
+            ws.send(JSON.stringify({ type: 'auth', token: sessionToken }));
+          }
         };
 
         ws.onmessage = (event) => {

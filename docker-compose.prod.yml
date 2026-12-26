@@ -1,0 +1,46 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      APP_ENV: production
+      TURN_SECONDS: ${TURN_SECONDS:-10}
+      COOLDOWN_SECONDS: ${COOLDOWN_SECONDS:-15}
+      MAX_PLIES: ${MAX_PLIES:-240}
+      INITIAL_CHAMPION_COUNTRY: ${INITIAL_CHAMPION_COUNTRY:-IN}
+      TICK_INTERVAL_MS: ${TICK_INTERVAL_MS:-250}
+      ALLOW_COUNTRY_OVERRIDE: "false"
+      ALLOW_DEV_TOOLS: "false"
+      TRUST_CF_HEADERS_ONLY: "true"
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://demochessy.akshayshet.in}
+      MAX_CLIENTS_PER_IP: ${MAX_CLIENTS_PER_IP:-50}
+      MAX_SOCKETS_PER_CLIENT: ${MAX_SOCKETS_PER_CLIENT:-5}
+      MAX_SOCKETS_PER_IP: ${MAX_SOCKETS_PER_IP:-60}
+      MAX_TOTAL_CONNECTIONS: ${MAX_TOTAL_CONNECTIONS:-1500}
+      WS_SEND_TIMEOUT_S: ${WS_SEND_TIMEOUT_S:-1.0}
+      WS_AUTH_TIMEOUT_S: ${WS_AUTH_TIMEOUT_S:-5.0}
+      WS_MAX_SIZE: ${WS_MAX_SIZE:-4096}
+      WS_FRAME_RATE_LIMIT_PER_SEC: ${WS_FRAME_RATE_LIMIT_PER_SEC:-20}
+      BOT_TIMEOUT_S: ${BOT_TIMEOUT_S:-1.2}
+      SESSION_RATE_LIMIT_PER_MIN: ${SESSION_RATE_LIMIT_PER_MIN:-30}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?TURNSTILE_SECRET_KEY is required in production}
+      TURNSTILE_EXPECTED_HOSTNAME: ${TURNSTILE_EXPECTED_HOSTNAME:-demochessy.akshayshet.in}
+      TURNSTILE_EXPECTED_ACTION: ${TURNSTILE_EXPECTED_ACTION:-}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required in production}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-86400}
+      DATA_DIR: /app/data
+    volumes:
+      - worldboard_data:/app/data
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required in production}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  worldboard_data:

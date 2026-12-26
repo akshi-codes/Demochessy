@@ -1,20 +1,28 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import chess
+import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.bot_worker import BotExecutor
-from app.config import Settings
+from app.config import Settings, load_settings, validate_startup_settings
+from app.geo import resolve_country
 from app.main import create_app
-from app.security import mint_session_token, verify_session_token
+from app.security import (
+    mint_session_token,
+    normalize_ip_bucket,
+    verify_session_token,
+    verify_turnstile_token,
+)
 from app.store import StateStore
-from app.ws_hub import WsHub
+from app.ws_hub import WsHub, extract_ip_from_headers
 
 
 def make_app(
@@ -22,22 +30,36 @@ def make_app(
     turn_seconds: float = 10.0,
     allow_country_override: bool = True,
     allow_dev_tools: bool = True,
+    trust_cf_headers_only: bool = False,
     max_clients_per_ip: int = 50,
+    max_sockets_per_client: int = 5,
+    max_sockets_per_ip: int = 60,
     max_total_connections: int = 1500,
+    ws_max_size: int = 4096,
+    ws_frame_rate_limit_per_sec: int = 20,
+    ws_auth_timeout_s: float = 5.0,
     turnstile_secret_key: str = "",
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",),
 ):
     settings = Settings(
+        app_env="test",
         turn_seconds=turn_seconds,
         cooldown_seconds=0.5,
         initial_champion_country="IN",
         tick_interval_ms=80,
         allow_country_override=allow_country_override,
         allow_dev_tools=allow_dev_tools,
+        trust_cf_headers_only=trust_cf_headers_only,
         max_clients_per_ip=max_clients_per_ip,
+        max_sockets_per_client=max_sockets_per_client,
+        max_sockets_per_ip=max_sockets_per_ip,
         max_total_connections=max_total_connections,
+        ws_max_size=ws_max_size,
+        ws_frame_rate_limit_per_sec=ws_frame_rate_limit_per_sec,
+        ws_auth_timeout_s=ws_auth_timeout_s,
         turnstile_secret_key=turnstile_secret_key,
-        session_secret="test-session-secret-key",
+        session_secret="test-session-secret-key-at-least-32-chars",
+        session_secret_configured=True,
         allowed_origins=allowed_origins,
         data_dir=tmp_path,
     )
@@ -59,6 +81,7 @@ def test_health_and_api_state(tmp_path: Path) -> None:
         health = client.get("/health")
         assert health.status_code == 200
         assert health.json()["status"] == "ok"
+        assert health.json()["loop_ok"] is True
         assert health.json()["champion"] == "IN"
 
         state = client.get("/api/state")
@@ -203,28 +226,28 @@ def test_prod_disables_docs_and_enforces_max_total_connections(tmp_path: Path) -
                 assert exc.code == 1013
 
 
-def test_turnstile_session_gate_and_hmac_token(tmp_path: Path) -> None:
+def test_turnstile_session_gate_and_first_message_auth(tmp_path: Path, caplog) -> None:
+    caplog.set_level(logging.INFO)
     token = mint_session_token("my-secret", "cid-abc-123", ttl_seconds=60, now_s=1000)
     assert verify_session_token("my-secret", token, now_s=1020) == "cid-abc-123"
     assert verify_session_token("wrong-secret", token, now_s=1020) is None
     assert verify_session_token("my-secret", token, now_s=1200) is None
 
-    app = make_app(tmp_path, turnstile_secret_key="cf-secret")
+    app = make_app(tmp_path, turnstile_secret_key="cf-secret", ws_auth_timeout_s=0.5)
     with TestClient(app) as client:
-        # Missing/invalid token cannot open /ws.
-        try:
-            with client.websocket_connect("/ws?client_id=no-token-01") as ws:
+        # Wrong first message is rejected.
+        with client.websocket_connect("/ws?client_id=no-token-01") as ws:
+            ws.send_json({"type": "cast_vote", "ply": 0, "uci": "e2e4"})
+            with pytest.raises(WebSocketDisconnect) as exc_info:
                 ws.receive_json()
-            raise AssertionError("Expected missing token to be rejected.")
-        except WebSocketDisconnect as exc:
-            assert exc.code == 1008
+            assert exc_info.value.code == 1008
 
         # Failed Turnstile verify returns 403.
         with patch("app.main.verify_turnstile_token", new=AsyncMock(return_value=False)):
             bad = client.post("/api/session", json={"turnstile_token": "bad"})
             assert bad.status_code == 403
 
-        # Successful Turnstile verify mints token accepted by /ws.
+        # Successful Turnstile verify mints token accepted as first WS message (never in URL).
         with patch("app.main.verify_turnstile_token", new=AsyncMock(return_value=True)):
             good = client.post(
                 "/api/session",
@@ -233,9 +256,183 @@ def test_turnstile_session_gate_and_hmac_token(tmp_path: Path) -> None:
             assert good.status_code == 200
             signed = good.json()["token"]
 
-        with client.websocket_connect(f"/ws?token={signed}&country=IN") as ws:
+        with client.websocket_connect("/ws?country=IN") as ws:
+            ws.send_json({"type": "auth", "token": signed})
             sync = ws.receive_json()
             assert sync["you"]["client_id"] == "verified-user-1"
+
+        # Ensure the signed token never appeared in any captured log record.
+        assert signed not in caplog.text
+
+
+async def test_turnstile_verify_checks_hostname_and_action() -> None:
+    class FakeResp:
+        def __init__(self, body: dict) -> None:
+            self._body = body
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self._body
+
+    class FakeClient:
+        def __init__(self, body: dict) -> None:
+            self._body = body
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return FakeResp(self._body)
+
+    with patch(
+        "app.security.httpx.AsyncClient",
+        return_value=FakeClient({"success": True, "hostname": "demochessy.akshayshet.in", "action": "session"}),
+    ):
+        assert await verify_turnstile_token(
+            "real-secret",
+            "tok",
+            expected_hostname="demochessy.akshayshet.in",
+            expected_action="session",
+        ) is True
+        assert await verify_turnstile_token(
+            "real-secret",
+            "tok",
+            expected_hostname="evil.example",
+        ) is False
+        assert await verify_turnstile_token(
+            "real-secret",
+            "tok",
+            expected_action="other",
+        ) is False
+
+
+def test_ipv6_slash64_bucket_and_cf_only_headers() -> None:
+    assert normalize_ip_bucket("2001:db8:abcd:0012::1") == normalize_ip_bucket("2001:db8:abcd:0012:ffff::99")
+    assert normalize_ip_bucket("2001:db8:abcd:0012::1") != normalize_ip_bucket("2001:db8:abcd:0013::1")
+    assert normalize_ip_bucket("::ffff:203.0.113.5") == "203.0.113.5"
+
+    spoofed = {
+        "X-Forwarded-For": "1.1.1.1",
+        "X-Real-IP": "2.2.2.2",
+        "X-Country-Code": "US",
+        "X-Vercel-IP-Country": "BR",
+    }
+    assert extract_ip_from_headers(spoofed, fallback_host="3.3.3.3", cf_only=True) == "unknown"
+    assert extract_ip_from_headers({**spoofed, "CF-Connecting-IP": "4.4.4.4"}, cf_only=True) == "4.4.4.4"
+    assert resolve_country(spoofed, cf_only=True) == "UN"
+    assert resolve_country({**spoofed, "CF-IPCountry": "JP"}, cf_only=True) == "JP"
+
+
+def test_ws_socket_caps_frame_rate_limit_and_oversized_message(tmp_path: Path) -> None:
+    app = make_app(
+        tmp_path,
+        max_sockets_per_client=2,
+        max_sockets_per_ip=3,
+        ws_max_size=128,
+        ws_frame_rate_limit_per_sec=3,
+    )
+    with TestClient(app) as client:
+        with (
+            client.websocket_connect("/ws?client_id=same-cid-01&country=IN") as ws1,
+            client.websocket_connect("/ws?client_id=same-cid-01&country=IN") as ws2,
+        ):
+            ws1.receive_json()
+            ws2.receive_json()
+            # 3rd socket for same client_id rejected.
+            with client.websocket_connect("/ws?client_id=same-cid-01&country=IN") as ws3:
+                with pytest.raises(WebSocketDisconnect) as exc_info:
+                    ws3.receive_json()
+                assert exc_info.value.code == 1008
+
+            # 3rd socket from same IP (different client_id) succeeds; 4th is rejected pre-accept.
+            with client.websocket_connect("/ws?client_id=other-cid-02&country=US") as ws_other:
+                ws_other.receive_json()
+                with pytest.raises(WebSocketDisconnect) as exc_info:
+                    with client.websocket_connect("/ws?client_id=other-cid-03&country=US") as ws_ip_cap:
+                        ws_ip_cap.receive_json()
+                assert exc_info.value.code == 1008
+
+        # Oversized frame rejected with 1009.
+        with client.websocket_connect("/ws?client_id=big-frame-01&country=IN") as ws_big:
+            ws_big.receive_json()
+            ws_big.send_text("x" * 200)
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                ws_big.receive_json()
+            assert exc_info.value.code == 1009
+
+        # Frame flood (> 3 frames/sec) rejected with 1008.
+        with client.websocket_connect("/ws?client_id=flood-0001&country=IN") as ws_flood:
+            ws_flood.receive_json()
+            for _ in range(5):
+                ws_flood.send_text("{bad json")
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                for _ in range(5):
+                    ws_flood.receive_json()
+            assert exc_info.value.code == 1008
+
+
+def test_safe_startup_defaults_and_production_validation(monkeypatch) -> None:
+    for key in (
+        "APP_ENV",
+        "ALLOW_DEV_TOOLS",
+        "ALLOW_COUNTRY_OVERRIDE",
+        "SESSION_SECRET",
+        "TURNSTILE_SECRET_KEY",
+        "ALLOWED_ORIGINS",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    defaults = load_settings()
+    assert defaults.is_production is True
+    assert defaults.allow_dev_tools is False
+    assert defaults.allow_country_override is False
+    assert defaults.trust_cf_headers_only is True
+
+    with pytest.raises(RuntimeError, match="SESSION_SECRET"):
+        validate_startup_settings(defaults)
+
+    test_key_cfg = Settings(
+        app_env="production",
+        session_secret="s" * 40,
+        session_secret_configured=True,
+        turnstile_secret_key="1x0000000000000000000000000000000AA",
+        allowed_origins=("https://demochessy.akshayshet.in",),
+    )
+    with pytest.raises(RuntimeError, match="test key"):
+        validate_startup_settings(test_key_cfg)
+
+    wildcard_cfg = Settings(
+        app_env="production",
+        session_secret="s" * 40,
+        session_secret_configured=True,
+        turnstile_secret_key="0x4AAAAAAreal_secret_key",
+        allowed_origins=("*",),
+    )
+    with pytest.raises(RuntimeError, match="wildcard"):
+        validate_startup_settings(wildcard_cfg)
+
+
+def test_cors_preflight_options_api_session(tmp_path: Path) -> None:
+    app = make_app(
+        tmp_path,
+        allowed_origins=("https://demochessy.akshayshet.in",),
+    )
+    with TestClient(app) as client:
+        resp = client.options(
+            "/api/session",
+            headers={
+                "Origin": "https://demochessy.akshayshet.in",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == "https://demochessy.akshayshet.in"
 
 
 async def test_ws_hub_evicts_slow_socket_without_blocking_fast() -> None:

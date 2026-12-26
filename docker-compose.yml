@@ -5,6 +5,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      APP_ENV: ${APP_ENV:-development}
       TURN_SECONDS: ${TURN_SECONDS:-10}
       COOLDOWN_SECONDS: ${COOLDOWN_SECONDS:-15}
       MAX_PLIES: ${MAX_PLIES:-240}
