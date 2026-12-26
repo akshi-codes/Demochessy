@@ -86,24 +86,35 @@ export function MatchReceiptModal({
       ? `${receipt.next_champion.name} beat ${receipt.previous_champion.name} in ${receipt.total_moves}`
       : `${receipt.next_champion.name} defends · ${receipt.next_champion.reign_wins}W`;
 
+  const gameUrl =
+    typeof window !== 'undefined' && window.location.origin.startsWith('https://')
+      ? window.location.origin
+      : 'https://demochessy.akshayshet.in';
+  const gameDisplayHost = gameUrl.replace(/^https?:\/\//, '');
+
   const tweetText = (() => {
-    const lines = [
-      `Demochessy ${formatGameLabel(receipt.game_id)}: ${
-        isDraw
-          ? `Draw (${formatTermination(receipt.termination)}) in ${receipt.total_moves} moves`
-          : receipt.next_champion.crowned
-            ? `${receipt.next_champion.name} beat ${receipt.previous_champion.name} in ${receipt.total_moves} moves`
-            : `${receipt.next_champion.name} defended (${receipt.next_champion.reign_wins}W streak) in ${receipt.total_moves} moves`
-      }`,
-    ];
+    const resultLine = isDraw
+      ? `${formatGameLabel(receipt.game_id)} ended in a draw (${formatTermination(receipt.termination)}) after ${receipt.total_moves} moves.`
+      : receipt.next_champion.crowned
+        ? `${receipt.next_champion.name} just dethroned ${receipt.previous_champion.name} in ${receipt.total_moves} moves!`
+        : `${receipt.next_champion.name} just defended their crown (${receipt.next_champion.reign_wins}W streak) in ${receipt.total_moves} moves!`;
+    const statsParts: string[] = [];
     if (receipt.mvp_country) {
-      lines.push(`MVP: ${receipt.mvp_country.name} (${receipt.mvp_country.share_pct}%)`);
+      statsParts.push(`MVP: ${receipt.mvp_country.name} (${receipt.mvp_country.share_pct}%)`);
     }
     if (syncVotesCast > 0) {
-      lines.push(`Sync: ${syncRate}% (${syncVotesCast} votes)`);
+      statsParts.push(`My sync: ${syncRate}%`);
     }
-    lines.push(typeof window !== 'undefined' ? window.location.origin : '');
-    return lines.filter(Boolean).join('\n');
+    const ctaLine = receipt.next_champion.crowned
+      ? `Come help the world take down ${receipt.next_champion.name} in the next live 10s game:`
+      : `Come vote in the next live 10s game on Demochessy:`;
+    return [
+      resultLine,
+      statsParts.join(' · '),
+      `${ctaLine} ${gameUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
   })();
 
   const shareOnXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
@@ -325,6 +336,12 @@ export function MatchReceiptModal({
                   <span className="font-mono text-[11px] text-slate-400 truncate">–</span>
                 )}
               </div>
+            </div>
+
+            {/* Footer with live game URL baked into the exported PNG */}
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-borderline/80 text-[10px] font-mono">
+              <span className="text-slate-400">Play the next live game</span>
+              <span className="text-slate-100 font-semibold truncate">{gameDisplayHost}</span>
             </div>
           </div>
 
