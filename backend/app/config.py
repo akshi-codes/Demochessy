@@ -64,6 +64,8 @@ class Settings:
     ws_max_size: int = 4096
     ws_frame_rate_limit_per_sec: int = 20
     bot_timeout_s: float = 1.2
+    bot_elo: int = 1600
+    stockfish_path: str = ""
     vote_rate_limit_per_sec: int = 5
     session_rate_limit_per_min: int = 120
     turnstile_secret_key: str = ""
@@ -153,6 +155,8 @@ def load_settings() -> Settings:
         ws_max_size=_parse_int(os.getenv("WS_MAX_SIZE"), 4096, minimum=256),
         ws_frame_rate_limit_per_sec=_parse_int(os.getenv("WS_FRAME_RATE_LIMIT_PER_SEC"), 20, minimum=1),
         bot_timeout_s=_parse_float(os.getenv("BOT_TIMEOUT_S"), 1.2, minimum=0.2),
+        bot_elo=min(3190, _parse_int(os.getenv("BOT_ELO"), 1600, minimum=1320)),
+        stockfish_path=os.getenv("STOCKFISH_PATH", "").strip(),
         vote_rate_limit_per_sec=_parse_int(os.getenv("VOTE_RATE_LIMIT_PER_SEC"), 5, minimum=1),
         session_rate_limit_per_min=_parse_int(os.getenv("SESSION_RATE_LIMIT_PER_MIN"), 120, minimum=1),
         turnstile_secret_key=os.getenv("TURNSTILE_SECRET_KEY", "").strip(),

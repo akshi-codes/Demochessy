@@ -149,7 +149,11 @@ def create_app(
         send_timeout_s=cfg.ws_send_timeout_s,
     )
     sim = DevCrowdSimulator()
-    bot = BotExecutor(use_process_pool=use_process_pool)
+    bot = BotExecutor(
+        use_process_pool=use_process_pool,
+        bot_elo=cfg.bot_elo,
+        stockfish_path=cfg.stockfish_path,
+    )
     session_limiter = SlidingWindowLimiter(limit=cfg.session_rate_limit_per_min, window_s=60.0)
     heartbeat_box: dict[str, int] = {"last_loop_ms": _now_ms()}
     pending_by_ip: dict[str, int] = {}
