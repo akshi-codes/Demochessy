@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.bot_worker import BotExecutor
+from app.bot_worker import BotExecutor, _StockfishRunner, _instant_safe_move
 from app.config import Settings, load_settings, validate_startup_settings
 from app.geo import resolve_country
 from app.main import create_app
@@ -397,6 +397,7 @@ def test_safe_startup_defaults_and_production_validation(monkeypatch) -> None:
     assert defaults.max_clients_per_ip == 50
     assert defaults.max_sockets_per_ip == 200
     assert defaults.session_rate_limit_per_min == 120
+    assert defaults.bot_elo == 1600
 
     with pytest.raises(RuntimeError, match="SESSION_SECRET"):
         validate_startup_settings(defaults)
@@ -471,9 +472,68 @@ async def test_bot_executor_process_pool_returns_legal_move() -> None:
     for uci in ("g1f3", "g8f6", "f3g1", "f6g8"):
         board.push(chess.Move.from_uci(uci))
 
-    executor = BotExecutor(use_process_pool=True)
+    executor = BotExecutor(use_process_pool=True, use_stockfish=False)
     try:
         move = await executor.pick_move(board, timeout_s=1.2)
         assert move in board.legal_moves
     finally:
         executor.shutdown()
+
+
+async def test_stockfish_runner_configures_elo_and_falls_back_on_error() -> None:
+    configured: dict[str, object] = {}
+
+    class FakeOpt:
+        def __init__(self, lo: int, hi: int) -> None:
+            self.min = lo
+            self.max = hi
+
+    class FakePlayResult:
+        def __init__(self, move: chess.Move) -> None:
+            self.move = move
+
+    class FakeEngine:
+        options = {
+            "Threads": FakeOpt(1, 64),
+            "Hash": FakeOpt(1, 1024),
+            "UCI_LimitStrength": FakeOpt(0, 1),
+            "UCI_Elo": FakeOpt(1320, 3190),
+        }
+
+        def configure(self, opts: dict[str, object]) -> None:
+            configured.update(opts)
+
+        def play(self, board: chess.Board, limit) -> FakePlayResult:
+            return FakePlayResult(chess.Move.from_uci("e2e4"))
+
+        def quit(self) -> None:
+            return None
+
+    runner = _StockfishRunner("/usr/games/stockfish", elo=1600)
+    with patch("app.bot_worker.chess.engine.SimpleEngine.popen_uci", return_value=FakeEngine()):
+        move = runner.pick_move_sync(chess.Board(), 0.2)
+    assert move == chess.Move.from_uci("e2e4")
+    assert configured == {
+        "Threads": 1,
+        "Hash": 16,
+        "UCI_LimitStrength": True,
+        "UCI_Elo": 1600,
+    }
+    runner.close()
+
+    # Fallback: if Stockfish crashes, BotExecutor still returns a legal move via Python bot.
+    executor = BotExecutor(use_process_pool=False, use_stockfish=False)
+    broken = _StockfishRunner("/usr/games/stockfish", elo=1600)
+    executor._stockfish = broken
+    with patch.object(broken, "pick_move_sync", side_effect=RuntimeError("boom")):
+        fallback = await executor.pick_move(chess.Board(), timeout_s=1.2)
+    assert fallback in chess.Board().legal_moves
+    executor.shutdown()
+
+    # Instant safe fallback avoids hanging the Queen on a capture square.
+    hang_board = chess.Board("4k3/3p4/8/4Q3/8/8/8/4K3 w - - 0 1")
+    # Qd5? No pawn defends d7? Wait: pawn e7 defends d6, f6; here d7 attacks e6/c6. Use pawn c6 defending d5!
+    hang_board = chess.Board("4k3/8/2p5/3p4/8/8/8/3QK2R w - - 0 1")
+    safe = _instant_safe_move(hang_board)
+    hang_board.push(safe)
+    assert not (safe.from_square == chess.D1 and safe.to_square == chess.D5)
